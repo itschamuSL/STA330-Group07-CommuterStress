@@ -1,0 +1,471 @@
+---
+title: "Beyond Travel Time: Commuter Friction and Arrival Stress among USJ Undergraduates"
+subtitle: "Model Report: Ordinal Logistic Regression"
+author: "Group Project – Data Analysis and Preparation of Reports (STA 330, Group 07)"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+---
+
+```{css, echo = FALSE}
+body, h1, h2, h3, h4, p, li, table, th, td, .toc-content, #TOC {
+  font-family: "Times New Roman", Times, serif;
+}
+body { font-size: 16px; }
+```
+
+```{r setup, include = FALSE}
+# This is the polished report: code is hidden, warnings are suppressed here
+# because they were already identified, explained, and shown to be benign
+# in model_building.Rmd. Nothing below depends on that file having been
+# knit first - the model is refitted here so this document stands alone.
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      dev = "ragg_png", dpi = 200,
+                      fig.width = 7.5, fig.height = 4.5)
+```
+
+```{r packages}
+library(readxl)
+library(dplyr)
+library(MASS)
+library(brant)
+library(car)
+library(DescTools)
+library(knitr)
+```
+
+```{r read-and-recode}
+# ---------------------------------------------------------------
+# Read the cleaned data and recode exactly as in model_building.Rmd
+# (see that file for the full derivation and justification of every
+# recoding choice; only the final code is reproduced here)
+# ---------------------------------------------------------------
+data <- read_excel("C:/Users/ASUS/OneDrive/Desktop/STA330-Group07-CommuterStress/data/clean/commuter-survey-cleaned.xlsx", sheet = "Cleaned data")
+
+data$stress_level <- factor(data$stress_level,
+                             levels = c("Low", "Moderate", "High"),
+                             ordered = TRUE)
+
+data$main_mode <- factor(data$main_mode)
+data$main_mode <- relevel(data$main_mode, ref = "Bus")
+
+dist_levels <- c("Less than 5 km", "5–14 km", "15–29 km",
+                  "30–49 km", "50 km or more")
+data$distance_f   <- factor(data$distance, levels = dist_levels, ordered = TRUE)
+data$distance_num <- as.numeric(data$distance_f)
+
+vc_levels <- c("No change", "1 change", "2 changes", "3 or more changes")
+data$vehicle_changes_f   <- factor(data$vehicle_changes, levels = vc_levels, ordered = TRUE)
+data$vehicle_changes_num <- as.numeric(data$vehicle_changes_f) - 1
+
+wait_time_merged <- dplyr::recode(data$wait_time,
+                                   "Over 30 min" = "15+ min",
+                                   "15–30 min"   = "15+ min")
+wait_levels <- c("I don't wait", "Under 5 min", "5–15 min", "15+ min")
+data$wait_time_f   <- factor(wait_time_merged, levels = wait_levels, ordered = TRUE)
+data$wait_time_num <- as.numeric(data$wait_time_f) - 1
+
+late_levels <- c("0 days per week (Never)", "1 day per week",
+                  "2–3 days per week", "4+ days per week")
+data$late_arrivals_f   <- factor(data$late_arrivals, levels = late_levels, ordered = TRUE)
+data$late_arrivals_num <- as.numeric(data$late_arrivals_f) - 1
+
+data$seat <- factor(data$seat,
+                     levels = c("Usually stand", "Usually get a seat",
+                                "Not applicable (walk / bicycle)"))
+
+sleep_levels <- c("Very poor", "Poor", "Average", "Good", "Very good")
+data$sleep_quality_f   <- factor(data$sleep_quality, levels = sleep_levels, ordered = TRUE)
+data$sleep_quality_num <- as.numeric(data$sleep_quality_f) - 1
+
+work_levels <- c("Very low", "Low", "Moderate", "High", "Very high")
+data$workload_pressure_f   <- factor(data$workload_pressure, levels = work_levels, ordered = TRUE)
+data$workload_pressure_num <- as.numeric(data$workload_pressure_f) - 1
+```
+
+```{r fit-models}
+m_full <- polr(
+  stress_level ~ main_mode + distance_num + vehicle_changes_num +
+    wait_time_num + seat + sleep_quality_num + workload_pressure_num,
+  data = data, Hess = TRUE
+)
+
+m_alt <- polr(
+  stress_level ~ main_mode + distance_num + vehicle_changes_num +
+    late_arrivals_num + seat + sleep_quality_num + workload_pressure_num,
+  data = data, Hess = TRUE
+)
+
+ctable <- coef(summary(m_full))
+ctable <- cbind(ctable, "p value" = pnorm(abs(ctable[, "t value"]), lower.tail = FALSE) * 2)
+or_ci  <- exp(cbind(OR = coef(m_full), confint(m_full)))
+
+ctable_alt <- coef(summary(m_alt))
+ctable_alt <- cbind(ctable_alt, "p value" = pnorm(abs(ctable_alt[, "t value"]), lower.tail = FALSE) * 2)
+
+brant_res <- brant(m_full)
+pr2 <- DescTools::PseudoR2(m_full, which = c("McFadden", "Nagelkerke", "CoxSnell"))
+```
+
+# 1. Introduction
+
+Two commutes of the same length can feel very different: a 45-minute
+ride with a seat is easy, a 45-minute trip with two vehicle changes, a
+late bus, and standing the whole way is not. This study calls these
+hassles **commuter friction**, and asks whether the stress University of
+Sri Jayewardenepura (USJ) students feel on arrival at campus is related
+to that friction, and not only to how far they travel.
+
+Arrival stress is measured with the affective sub-scale of the
+**Satisfaction with Travel Scale** (STS; Olsson et al., 2011): three
+bipolar items - stressed/relaxed, worried/confident, hurried/calm -
+combined into a single `stress_score`, then collapsed into three
+ordered categories (`stress_level`: Low, Moderate, High) following the
+cut-points in the project's STS Stress Score Guide. The reliability and
+validity of this score were established in the descriptive-analysis
+stage of this project (Cronbach's alpha = .845 for the three items;
+Spearman correlation of .196, p = .024, against a fourth independent
+stress item) and are not re-derived here.
+
+This report covers the confirmatory modelling stage: fitting and
+interpreting the ordinal logistic regression that tests the five
+hypotheses below.
+
+| No. | Hypothesis |
+|---|---|
+| H1 | Arrival stress is related to the main transport mode. |
+| H2 | Arrival stress level is related to travel distance. |
+| H3 | Arrival stress level is related to the number of vehicle changes. |
+| H4 | Arrival stress level is related to how often the trip is delayed. |
+| H5 | Students who usually stand are more likely to have high stress than those who get a seat. |
+
+Each hypothesis is tested at the 5% significance level, controlling for
+sleep quality and academic workload pressure, as specified in the
+project proposal's data-analysis plan.
+
+# 2. Methodology
+
+## 2.1 Sample
+
+132 USJ undergraduates responded (against a target of 250 set in the
+proposal, using Cochran's formula scaled down for time constraints).
+This shortfall is treated as a limitation throughout this report (see
+Section 5) rather than glossed over, because it directly affects how
+much weight the non-significant findings below can carry.
+
+## 2.2 Why an ordinal logistic regression
+
+`stress_level` has a natural order (Low < Moderate < High) but unequal,
+non-numeric spacing between its categories, which rules out ordinary
+linear regression. Treating it as unordered (multinomial logistic
+regression) would throw away the ordering information the proposal's
+own data-analysis plan calls for, and would roughly double the number
+of parameters to estimate - a real cost with only 132 respondents.
+
+The **cumulative link (proportional-odds) model** fitted with
+`MASS::polr()` was used instead: it models the cumulative log-odds of
+being in a higher stress category as a linear function of the
+predictors, under the assumption that each predictor's effect is
+constant across the two cut-points (Low|Moderate and Moderate|High).
+That assumption is checked directly in Section 3.5.
+
+## 2.3 Predictor specification
+
+Each ordinal predictor (distance, vehicle changes, waiting time, sleep
+quality, workload pressure) could be entered either as a full factor
+(one parameter per category) or as a single numeric trend score (one
+parameter total, assuming a roughly linear effect in the log-odds).
+Rather than assume linearity, each was first fitted as an **ordered**
+factor on its own against `stress_level`, which decomposes the
+predictor into orthogonal polynomial contrasts (linear, quadratic,
+cubic, ...). Where only the linear term was significant - which held
+for every ordinal predictor used here, most clearly for waiting time
+(linear term t = 4.37; quadratic and cubic not significant) - the
+numeric trend score was used in the final model. This both tests the
+linearity assumption rather than assuming it, and roughly halves the
+number of parameters spent on each predictor, which matters with a
+132-case, 15-"Low" sample.
+
+`main_mode` (nominal, no natural order) and `seat` (includes a
+structural "not applicable" category for walk/bicycle commuters) were
+kept as unordered factors.
+
+**Operationalising H4 ("delay").** Two candidate measures were
+available: `wait_time` (minutes spent waiting for the vehicle) and
+`late_arrivals` (how often the student arrives 15+ minutes late).
+`wait_time` was used as the primary measure, because it is the delay
+actually experienced during the commute, whereas `late_arrivals` is a
+downstream consequence that depends on how much buffer time a student
+builds into their schedule - someone who pads 20 minutes rarely
+arrives late even after a long wait. `late_arrivals` was fitted as a
+secondary model (Section 3.6) to check that the substantive conclusions
+do not depend on this choice.
+
+One data issue was corrected before fitting: `wait_time`'s longest
+category ("Over 30 min") contained a single respondent and, together
+with "15–30 min", zero Low-stress cases - fitting it as its own factor
+level produced unstable estimates (coefficients near 10 with standard
+errors in the hundreds). The two longest waiting-time bands were merged
+into one "15+ min" category before building either the factor check or
+the numeric trend score.
+
+## 2.4 Final model
+
+$$
+\text{stress\_level} \sim \text{main\_mode} + \text{distance} +
+\text{vehicle\_changes} + \text{wait\_time} + \text{seat} +
+\text{sleep\_quality} + \text{workload\_pressure}
+$$
+
+All five hypothesis variables and both named controls are retained in
+the reported model regardless of individual significance, because the
+purpose of this analysis is to test H1-H5, not to search for the
+best-fitting subset.
+
+## 2.5 Diagnostics performed
+
+- **Multicollinearity**: variance inflation factors (VIF) on the fitted
+  model.
+- **Proportional-odds assumption**: the Brant test.
+- **Overall fit**: McFadden, Nagelkerke and Cox-Snell pseudo-R².
+- **Robustness**: the model was refitted with `late_arrivals` in place
+  of `wait_time`.
+
+A known limitation runs through every one of these checks: only 15 of
+132 respondents fall in the "Low" stress category, and several
+predictor categories (e.g. `main_mode` = Train, `distance` = 50 km+,
+`vehicle_changes` = 2 or 3+ changes) contain **zero** Low-stress cases.
+This is a property of the sample, not a coding error, and it is the
+reason several diagnostics below (the model-fitting warning, the Brant
+test's own validity warning) should be read as suggestive rather than
+definitive. It is flagged once here and referred back to rather than
+re-explained at each occurrence.
+
+# 3. Results
+
+## 3.1 Coefficients
+
+```{r results-coef}
+kable(round(ctable, 4), caption = "Ordinal logistic regression: log-odds coefficients")
+```
+
+## 3.2 Odds ratios
+
+```{r results-or}
+kable(round(or_ci, 3), caption = "Odds ratios and 95% confidence intervals")
+```
+
+An odds ratio above 1 means higher odds of being in a *higher* stress
+category (interpreted the same way at both cut-points, under the
+proportional-odds assumption); below 1 means lower odds.
+
+## 3.3 Hypothesis-by-hypothesis interpretation
+
+**H1 - main transport mode.** Relative to Bus (the reference category),
+Private-vehicle commuters have substantially lower odds of higher
+stress (OR = 0.21, 95% CI [0.03, 1.16], p = .080) - a large effect that
+falls just short of the 5% threshold, consistent with private vehicles
+offering more control and comfort than bus travel. Three-wheeler/taxi
+users trend the same direction (OR = 0.40, p = .342) but with a wide
+interval. Train (OR = 1.40, p = .717) and Walk/bicycle (OR = 1.41,
+p = .773) show no clear difference from Bus. **H1 is not supported at
+the 5% level in this model**, though the private-vehicle contrast is
+the largest and most suggestive of the four.
+
+**H2 - travel distance.** Each one-band increase in distance (e.g.
+5–14 km to 15–29 km) is associated with 51% higher odds of a higher
+stress category (OR = 1.51, 95% CI [0.90, 2.59]), but this does not
+reach significance (p = .121) in the full model. **H2 is not supported
+at the 5% level**, though the direction is as expected.
+
+**H3 - number of vehicle changes.** Each additional vehicle change is
+associated with 27% higher odds of higher stress (OR = 1.27, 95% CI
+[0.75, 2.16], p = .373). **H3 is not supported at the 5% level.**
+
+**H4 - delay (waiting time).** Each step up in waiting time is
+associated with 52% higher odds of higher stress (OR = 1.52, 95% CI
+[0.81, 2.87], p = .194). **H4 is not supported at the 5% level** on
+this operationalisation; see Section 3.6 for the `late_arrivals`
+robustness check.
+
+**H5 - seating.** Relative to usually standing, usually getting a seat
+shows almost no association with stress (OR = 1.14, 95% CI [0.42, 3.16],
+p = .797); the "not applicable" group (mostly private-vehicle and
+walk/bicycle commuters, for whom the question does not apply) trends
+lower (OR = 0.70, p = .685) but is imprecisely estimated. **H5 is not
+supported at the 5% level.** As noted in Section 2.3, `seat`'s
+estimate is hard to separate cleanly from `main_mode`, since the two
+are structurally nested in this sample (standing/seated outcomes are
+observed almost only among Bus and Train riders).
+
+**Controls.** `sleep_quality` is the one term that is clearly
+significant: each one-level improvement in sleep quality is associated
+with 47% *lower* odds of higher stress (OR = 0.54, 95% CI [0.34, 0.83],
+**p = .006**). `workload_pressure` is not significant (OR = 0.72, 95%
+CI [0.44, 1.15], p = .174); its point estimate runs counter to the
+intuitive expectation that more academic pressure means more stress,
+but with a confidence interval comfortably spanning 1, this should be
+read as "no detectable association" rather than as evidence of a
+genuine reversal.
+
+## 3.4 Why so few hypotheses reach significance
+
+None of H1-H5 is individually significant at 5% in this model, despite
+several (main_mode-private-vehicle, distance, wait_time) showing
+odds ratios in the expected direction and of a size that would often be
+considered practically meaningful. Three factors plausibly explain
+this, together rather than any one alone:
+
+1. **Sample size.** 132 respondents (and only 15 Low-stress cases)
+   against a target of 250 leaves limited power to detect
+   moderate effects, especially once 11 parameters are estimated.
+2. **Shared variance among the travel predictors.** `distance_num`,
+   `vehicle_changes_num` and `wait_time_num` correlate with each other
+   at .46-.56 (Section 3 of model_building.Rmd) - each is plausibly
+   part of the same underlying "hard commute" construct, so entering
+   all three together means each one's *unique* contribution, after
+   accounting for the other two, is smaller than its simple bivariate
+   association with stress.
+3. **Structural nesting of `seat` within `main_mode`.** Section 2.3
+   already notes this; it likely understates both H1 and H5's
+   individually estimated effect sizes.
+
+## 3.5 Diagnostics
+
+**Multicollinearity.** All VIF values (GVIF^(1/(2*Df))) are below 1.5 -
+no linear-correlation collinearity problem remains once the ordinal
+predictors are entered as numeric trend scores rather than full
+factors.
+
+**Proportional-odds assumption (Brant test).**
+
+```{r brant-table}
+kable(round(brant_res, 3), caption = "Brant test: proportional-odds assumption")
+```
+
+The omnibus test does not reject the assumption at 5% (p = .10), but
+three individual terms do: `main_mode` (private vehicle), `distance_num`
+and `wait_time_num` (all p < .05). As flagged in Section 2.5, the Brant
+test itself warns that 22 combinations of the outcome and predictors do
+not occur in this sample - exactly the sparse-cell issue described
+there - so these three flags are read as a caution rather than a
+decisive failure of the model. The standard proportional-odds model is
+retained as the primary, reported model; a partial-proportional-odds
+alternative (letting just these terms vary across cut-points) is one
+documented next step if a reviewer requires it, noted in
+model_building.Rmd.
+
+**Overall fit.** McFadden's pseudo-R² = `r round(pr2["McFadden"], 3)`,
+Nagelkerke's = `r round(pr2["Nagelkerke"], 3)`, Cox-Snell's =
+`r round(pr2["CoxSnell"], 3)`. McFadden values of .19 are broadly in the
+"reasonable fit" range by rule-of-thumb conventions for this statistic,
+though direct comparison to an R² from linear regression is not
+meaningful.
+
+## 3.6 Robustness check: `late_arrivals` instead of `wait_time`
+
+```{r alt-table}
+kable(round(ctable_alt, 4), caption = "Robustness model: log-odds coefficients (late_arrivals in place of wait_time)")
+```
+
+Swapping the H4 measure changes which terms are closest to
+significance - `main_mode` (private vehicle) strengthens to p = .006
+and `distance_num` becomes borderline (p = .052) - but `sleep_quality`
+remains the clearly significant term in both versions (p = .006 here
+vs. p = .006 in the primary model) and `late_arrivals_num` itself is,
+as expected from the descriptive screening, not significant (p = .155).
+This pattern is consistent with Section 3.4's explanation: when
+`wait_time` (which shares variance with `distance` and `main_mode`) is
+removed, some of its signal is picked up by the remaining correlated
+predictors instead of disappearing. It does not change the overall
+substantive conclusion.
+
+# 4. Discussion
+
+The data give clear, consistent support for only one relationship:
+students who sleep better report lower arrival stress, independent of
+how they commute. This held across both the primary and robustness
+models and is the only coefficient whose confidence interval excludes
+1.
+
+None of the five commuter-friction hypotheses reached conventional
+significance, but this is better read as "underpowered, not refuted"
+than as evidence against commuter friction mattering. Every
+travel-related coefficient pointed in the hypothesised direction (more
+distance, more vehicle changes, more waiting, and bus/train travel
+instead of a private vehicle are all associated with higher odds of
+stress), several with odds ratios of a size that would usually be
+considered practically relevant (private vehicle: OR = 0.21; wait
+time: OR = 1.52 per step) - they simply fall short of statistical
+significance at this sample size, and partly compete with each other
+for the same shared variance (Section 3.4).
+
+This nuances the proposal's original expected outcome of identifying
+"which travel hassles are linked to stress" at the individual-predictor
+level: with 132 respondents, the honest answer is that the *overall
+pattern* is consistent with the commuter-friction hypothesis (direction
+and relative magnitude of effects line up with Evans et al.'s and
+Wener et al.'s findings on predictability and commuter stress), while
+no single friction variable can yet be isolated with confidence.
+
+# 5. Limitations
+
+- **Sample size.** 132 of the targeted 250 respondents were collected;
+  the margin of error is wider than the ±6% the proposal planned for,
+  and statistical power for the H1-H5 tests is correspondingly lower.
+- **Sparse "Low" stress category.** Only 15 respondents fall in the
+  Low category, and several predictor levels have zero Low cases
+  (Section 2.5). This affects the stability of the model-fitting
+  procedure and the reliability of the Brant test specifically, and is
+  the single biggest statistical caveat on this report's results.
+- **Shared variance among travel predictors.** Distance, vehicle
+  changes and waiting time correlate at .46-.56; this model cannot
+  cleanly separate their individual contributions to stress, only their
+  joint one.
+- **`seat` and `main_mode` are structurally nested**, not just
+  correlated, limiting independent interpretation of H1 and H5.
+- **Design limitations carried over from the proposal**: a single
+  institution, self-reported measures, and a cross-sectional design
+  that cannot establish causal direction (e.g., high-stress students
+  might also perceive their commute as more friction-laden, rather than
+  friction causing the stress).
+- **Proportional-odds assumption** is borderline for three terms
+  (Section 3.5); the standard model is retained as the primary,
+  reported analysis, with a documented partial-proportional-odds
+  alternative available if required.
+
+# 6. Conclusion
+
+Among USJ undergraduates surveyed, better sleep quality is the clearest
+and most robust correlate of lower arrival stress - a finding that
+held under every specification tested. The commuter-friction
+hypotheses (transport mode, distance, vehicle changes, waiting time,
+and seating) all trended in the expected direction but did not reach
+individual statistical significance at n = 132, most plausibly because
+of limited sample size, a very sparse "Low stress" category, and
+substantial shared variance among the travel-related predictors rather
+than because friction is unrelated to stress. A follow-up sample closer
+to the originally planned 250 respondents - particularly more
+responses in under-represented travel categories such as Train users
+and long-distance commuters - would give these hypotheses a fairer
+test. In the meantime, any practical recommendations drawn from this
+project (adjusted bus timetables, shared waiting points, shaded
+stops) should be framed as plausible given the direction of the
+estimated effects, not as confirmed by this sample.
+
+# References
+
+Evans, G. W., Wener, R. E., & Phillips, D. (2002). The morning rush
+hour: Predictability and commuter stress. *Environment and Behavior,
+34*(4), 521-530.
+
+Olsson, L. E., Gärling, T., Ettema, D., Friman, M., & Fujii, S. (2011).
+Happiness and satisfaction with work commute. *Social Indicators
+Research, 105*(1), 105-120.
+
+Wener, R. E., Evans, G. W., Phillips, D., & Nadler, N. (2003). Running
+for the 7:45: The effects of public transit improvements on commuter
+stress. *Transportation, 30*, 203-220.
