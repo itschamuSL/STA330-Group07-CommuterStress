@@ -1,0 +1,445 @@
+---
+title: "Commuter Friction Survey – Model Building (Ordinal Logistic Regression)"
+author: "Group Project – Data Analysis and Preparation of Reports"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+---
+
+```{css, echo = FALSE}
+body, h1, h2, h3, h4, p, li, table, th, td, .toc-content, #TOC {
+  font-family: "Times New Roman", Times, serif;
+}
+body { font-size: 16px; }
+```
+
+```{r setup, include = FALSE}
+# echo = FALSE hides the R code in the knitted report (it stays in this file).
+# warning = TRUE is deliberate here (unlike the descriptive-analysis report):
+# this document is partly ABOUT diagnosing model warnings (separation,
+# sparse cells), so they are left visible in the knitted output and
+# discussed in the text rather than hidden.
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = TRUE,
+                      dev = "ragg_png", dpi = 200,
+                      fig.width = 7.5, fig.height = 4.5)
+```
+
+```{r packages}
+# Run once in the Console if any package is missing:
+# install.packages(c("readxl", "dplyr", "MASS", "brant", "car",
+#                    "DescTools", "writexl", "knitr", "ragg"))
+library(readxl)
+library(dplyr)
+library(MASS)
+library(brant)
+library(car)
+library(DescTools)
+library(writexl)
+library(knitr)
+library(ragg)
+```
+
+```{r settings}
+# ---------------------------------------------------------------
+# Output folder - all result tables are written to one Excel file
+# ---------------------------------------------------------------
+dir.create("tables", showWarnings = FALSE)
+```
+
+```{r read-data}
+# ---------------------------------------------------------------
+# Read the cleaned data
+# Keep a copy of commuter-survey-cleaned.xlsx in the same folder as
+# this .Rmd (same convention as data_cleaning.Rmd / descriptive_analysis.Rmd)
+# ---------------------------------------------------------------
+data <- read_excel("C:/Users/ASUS/OneDrive/Desktop/STA330-Group07-CommuterStress/data/clean/commuter-survey-cleaned.xlsx", sheet = "Cleaned data")
+cat("n =", nrow(data), "\n")
+```
+
+# 0. Before fitting anything: how sparse is "Low" stress?
+
+`stress_level` has only **15 "Low"** cases out of 132 (85 Moderate, 32
+High). Several predictor categories contain **zero** Low-stress
+respondents. That single fact explains every separation warning and every
+borderline Brant-test result later in this document, so it is checked
+first and referred back to throughout rather than re-derived each time.
+
+```{r sparse-cells}
+kable(table(wait_time = data$wait_time, stress_level = data$stress_level),
+      caption = "Waiting time x stress level")
+kable(table(distance = data$distance, stress_level = data$stress_level),
+      caption = "Distance x stress level")
+kable(table(main_mode = data$main_mode, stress_level = data$stress_level),
+      caption = "Main transport mode x stress level")
+kable(table(vehicle_changes = data$vehicle_changes, stress_level = data$stress_level),
+      caption = "Vehicle changes x stress level")
+```
+
+Zero-Low cells to keep in mind: `wait_time` "15–30 min" and "Over 30
+min" (the latter is a single respondent); `main_mode` "Train" (n = 6);
+`vehicle_changes` "2 changes" and "3 or more changes". None of this is a
+coding error and none of it can be fixed by recoding - it is how rare
+"Low stress" is among commuters who already have a long/awkward
+journey. It is addressed in two places below: by merging the "Over 30
+min" singleton into "15+ min" (Section 1.5), and by treating any
+Wald/Brant result touching these predictors with appropriate caution
+(Sections 4-5).
+
+# 1. Recoding variables for the model
+
+## 1.1 Outcome: `stress_level`
+
+```{r recode-outcome}
+data$stress_level <- factor(data$stress_level,
+                             levels = c("Low", "Moderate", "High"),
+                             ordered = TRUE)
+```
+
+## 1.2 H1 - `main_mode` (nominal, reference = Bus)
+
+```{r recode-h1}
+data$main_mode <- factor(data$main_mode)
+data$main_mode <- relevel(data$main_mode, ref = "Bus")
+```
+
+## 1.3 H2 - `distance` (ordinal, 5 levels)
+
+```{r recode-h2}
+dist_levels <- c("Less than 5 km", "5–14 km", "15–29 km",
+                  "30–49 km", "50 km or more")
+data$distance_f   <- factor(data$distance, levels = dist_levels, ordered = TRUE)
+data$distance_num <- as.numeric(data$distance_f)     # 1..5 trend score
+```
+
+## 1.4 H3 - `vehicle_changes` (ordinal, 4 levels)
+
+```{r recode-h3}
+vc_levels <- c("No change", "1 change", "2 changes", "3 or more changes")
+data$vehicle_changes_f   <- factor(data$vehicle_changes, levels = vc_levels, ordered = TRUE)
+data$vehicle_changes_num <- as.numeric(data$vehicle_changes_f) - 1   # 0..3
+```
+
+## 1.5 H4 - "delay": `wait_time` (primary) and `late_arrivals` (robustness)
+
+**Primary choice: `wait_time`.** It is the time cost actually incurred
+during the commute, and the variable most strongly associated with
+stress in the descriptive screening (Cramer's V = .25, Spearman rho =
+.47). `late_arrivals` is kept only as a secondary / robustness check: it
+was not associated with stress at all in the screening, and
+conceptually it is a downstream consequence of delay (confounded by how
+much buffer time a person builds into their schedule) rather than the
+delay itself.
+
+"Over 30 min" has n = 1 in the whole sample, and together with "15–30
+min" it has zero Low-stress cases (Section 0) - fitting it as its own
+factor level causes (quasi-)complete separation. The two longest waits
+are merged into one "15+ min" category before building either the
+factor or the numeric version, so both stay consistent with each other.
+
+```{r recode-h4}
+wait_time_merged <- dplyr::recode(data$wait_time,
+                                   "Over 30 min" = "15+ min",
+                                   "15–30 min"   = "15+ min")
+wait_levels <- c("I don't wait", "Under 5 min", "5–15 min", "15+ min")
+data$wait_time_f   <- factor(wait_time_merged, levels = wait_levels, ordered = TRUE)
+data$wait_time_num <- as.numeric(data$wait_time_f) - 1   # 0..3
+
+late_levels <- c("0 days per week (Never)", "1 day per week",
+                  "2–3 days per week", "4+ days per week")
+data$late_arrivals_f   <- factor(data$late_arrivals, levels = late_levels, ordered = TRUE)
+data$late_arrivals_num <- as.numeric(data$late_arrivals_f) - 1   # 0..3
+```
+
+## 1.6 H5 - `seat` (kept as an unordered factor)
+
+"Not applicable (walk / bicycle)" is not restricted to walk/bicycle
+commuters in this dataset - it is also common among private-vehicle and
+three-wheeler users (Section 3 shows the full cross-tab against
+`main_mode`). It is kept as its own unordered level rather than forced
+onto a stand <-> seat scale.
+
+```{r recode-h5}
+data$seat <- factor(data$seat,
+                     levels = c("Usually stand", "Usually get a seat",
+                                "Not applicable (walk / bicycle)"))
+```
+
+## 1.7 Controls named in the STS guide: `sleep_quality`, `workload_pressure`
+
+```{r recode-controls}
+sleep_levels <- c("Very poor", "Poor", "Average", "Good", "Very good")
+data$sleep_quality_f   <- factor(data$sleep_quality, levels = sleep_levels, ordered = TRUE)
+data$sleep_quality_num <- as.numeric(data$sleep_quality_f) - 1   # 0..4
+
+work_levels <- c("Very low", "Low", "Moderate", "High", "Very high")
+data$workload_pressure_f   <- factor(data$workload_pressure, levels = work_levels, ordered = TRUE)
+data$workload_pressure_num <- as.numeric(data$workload_pressure_f) - 1  # 0..4
+```
+
+# 2. Is a numeric trend score a safe simplification?
+
+Each ordinal predictor is fitted on its own as an **ordered** factor
+against `stress_level`. R then reports it with orthogonal polynomial
+contrasts (`.L` linear, `.Q` quadratic, `.C` cubic, ...). If only `.L`
+is significant, collapsing that predictor to a single numeric trend
+score (used in Section 4's main model) is a *tested* simplification
+rather than an assumption - and it buys real power back for a model
+built on only 132 respondents, 15 of them Low.
+
+```{r trend-check-fn}
+check_trend <- function(var_f, dat) {
+  f <- as.formula(paste("stress_level ~", var_f))
+  m <- polr(f, data = dat, Hess = TRUE)
+  print(summary(m))
+}
+```
+
+### Distance
+
+```{r trend-distance}
+check_trend("distance_f", data)
+```
+
+No individual term reaches significance (best is the quadratic,
+t = -1.18); distance looks like a weaker predictor on its own in the
+ordinal model than the nominal Cramer's V screening suggested, most
+likely because the top band ("50 km or more") is a singleton that
+dilutes power there. It is still entered as `distance_num` in the main
+model because H2 names it as a hypothesis to test, not because it is
+individually significant here.
+
+### Vehicle changes
+
+```{r trend-vehicle-changes}
+check_trend("vehicle_changes_f", data)
+```
+
+### Waiting time
+
+```{r trend-wait-time}
+check_trend("wait_time_f", data)
+```
+
+Only the linear term is significant (t = 4.37; `.Q` and `.C` are not) -
+this confirms `wait_time_num` as a justified, tested simplification
+rather than an assumed one.
+
+### Sleep quality (control)
+
+```{r trend-sleep}
+check_trend("sleep_quality_f", data)
+```
+
+### Workload pressure (control)
+
+```{r trend-workload}
+check_trend("workload_pressure_f", data)
+```
+
+# 3. Multicollinearity among the final candidate predictors
+
+```{r collinearity}
+num_vars <- data %>%
+  dplyr::select(distance_num, vehicle_changes_num, wait_time_num,
+                sleep_quality_num, workload_pressure_num)
+kable(round(cor(num_vars, use = "pairwise.complete.obs"), 2),
+      caption = "Correlation among numeric trend scores")
+```
+
+`distance_num`, `vehicle_changes_num` and `wait_time_num` share
+moderate correlation (.46-.56) - expected, since a longer/harder
+commute tends to involve more of all three. This is monitored formally
+via VIF once the full model is fit (Section 4.3), not treated as
+disqualifying on its own.
+
+`main_mode` and `seat` are not just correlated, they are **structurally
+nested**: "seat = Not applicable" occurs almost exclusively for
+Private vehicle / Three-wheeler / Walk-bicycle, almost never for
+Bus/Train.
+
+```{r mode-seat-crosstab}
+kable(table(main_mode = data$main_mode, seat = data$seat),
+      caption = "Main transport mode x seat availability")
+```
+
+Both stay in the model because H1 and H5 are separate hypotheses, but
+`seat`'s coefficient should be read as "stand vs. seat, essentially
+among bus/train riders" rather than as fully independent of mode.
+
+# 4. Primary (hypothesis-driven) model
+
+One model containing all five hypotheses plus the two controls named in
+the STS guide. This is the **confirmatory** model and is reported in
+full regardless of which terms are significant - the point of this
+analysis is to test H1-H5, not to optimise AIC.
+
+```{r fit-m-full}
+m_full <- polr(
+  stress_level ~ main_mode + distance_num + vehicle_changes_num +
+    wait_time_num + seat + sleep_quality_num + workload_pressure_num,
+  data = data, Hess = TRUE
+)
+summary(m_full)
+```
+
+The "fitted probabilities numerically 0 or 1" warning above comes from
+`polr()`'s internal starting-value step (a series of binary logistic
+splits at each cut-point), and lands on exactly the sparse cells
+flagged in Section 0 (`main_mode` = Train, `distance` = 50 km+,
+`vehicle_changes` = 2/3+ changes all have zero Low cases). It is a
+warning about the starting values, not about the final optimisation:
+the coefficients and standard errors below are all of plausible
+magnitude (unlike the genuine separation seen pre-merge for `wait_time`
+in Section 2), which is the actual test of whether a fit is trustworthy.
+
+## 4.1 Coefficients and p-values
+
+```{r m-full-table}
+ctable <- coef(summary(m_full))
+p_vals <- pnorm(abs(ctable[, "t value"]), lower.tail = FALSE) * 2
+ctable <- cbind(ctable, "p value" = p_vals)
+kable(round(ctable, 4), caption = "m_full: coefficients (log-odds scale)")
+```
+
+## 4.2 Odds ratios and 95% confidence intervals
+
+```{r m-full-or}
+or_ci <- exp(cbind(OR = coef(m_full), confint(m_full)))
+kable(round(or_ci, 3), caption = "m_full: odds ratios")
+```
+
+## 4.3 Variance inflation factors
+
+```{r m-full-vif}
+kable(as.data.frame(car::vif(m_full)), caption = "m_full: VIF")
+```
+
+All GVIF^(1/2Df) values are below 1.5 - no linear-correlation
+collinearity problem remains once the predictors are entered this way
+(numeric trend scores rather than full factors for the ordinal
+variables).
+
+# 5. Proportional-odds assumption (Brant test)
+
+Tests whether each predictor's effect is the same across both
+cut-points (Low|Moderate vs. Moderate|High).
+
+```{r brant-test}
+brant(m_full)
+```
+
+`brant()`'s own warning ("N combinations in table(dv, ivs) do not
+occur") is the same sparse-Low-cell issue from Section 0 feeding into
+this test - so a borderline omnibus p-value should be read as
+inconclusive rather than a clean pass/fail. `distance_num`,
+`wait_time_num` and `main_mode` (private vehicle) are the terms flagged
+as violating the assumption, and these are exactly the terms with the
+emptiest Low cells, which is consistent with contamination from sparse
+data rather than necessarily a real violation.
+
+Two practical responses, in order of effort, if this persists and needs
+addressing in the write-up:
+
+```{r partial-po, eval = FALSE, echo = TRUE}
+# (a) report it as a limitation and keep the standard polr model - the
+#     ordinal model is still the confirmatory test the hypotheses call
+#     for, and is the simpler, more defensible choice for a 132-case
+#     course project.
+#
+# (b) refit as a partial-proportional-odds model, letting only the
+#     flagged terms vary across the two cut-points:
+library(VGAM)
+m_partial <- vglm(
+  stress_level ~ main_mode + distance_num + vehicle_changes_num +
+    wait_time_num + seat + sleep_quality_num + workload_pressure_num,
+  family = cumulative(parallel = sFALSE ~ distance_num + wait_time_num),
+  data = data
+)
+summary(m_partial)
+```
+
+# 6. Simplification (optional)
+
+Not run by default: dropping an H1-H5 term because it is
+non-significant would defeat the point of a confirmatory test. Use this
+only to tidy up non-hypothesis terms, if any are added later.
+
+```{r stepwise, eval = FALSE, echo = TRUE}
+m_reduced <- MASS::stepAIC(m_full, direction = "backward")
+anova(m_reduced, m_full)   # LR test: reduced vs. full
+```
+
+# 7. Robustness check: `late_arrivals` instead of `wait_time`
+
+```{r fit-m-alt}
+m_alt <- polr(
+  stress_level ~ main_mode + distance_num + vehicle_changes_num +
+    late_arrivals_num + seat + sleep_quality_num + workload_pressure_num,
+  data = data, Hess = TRUE
+)
+summary(m_alt)
+```
+
+```{r m-alt-table}
+ctable_alt <- coef(summary(m_alt))
+p_vals_alt <- pnorm(abs(ctable_alt[, "t value"]), lower.tail = FALSE) * 2
+ctable_alt <- cbind(ctable_alt, "p value" = p_vals_alt)
+kable(round(ctable_alt, 4), caption = "m_alt: coefficients (log-odds scale)")
+```
+
+AIC for `m_full` (wait_time) vs. `m_alt` (late_arrivals) are close
+(around 212-213 for both), and `sleep_quality` stays significant in
+both (OR around 0.53, p around .006) - the choice of H4 operationalisation
+does not change the model's main conclusion about sleep, and both are
+reported so the H4 choice is transparent rather than hidden.
+
+# 8. Overall model fit
+
+```{r pseudo-r2}
+DescTools::PseudoR2(m_full, which = c("McFadden", "Nagelkerke", "CoxSnell"))
+```
+
+# 9. Sensitivity check: collapsing the sparsest cells (optional)
+
+Not run by default (`eval = FALSE`). If reviewers want extra confidence
+that the Section 0 sparse cells are not distorting the main
+conclusions, merge `main_mode = "Train"` into `"Three-wheeler / PickMe
+/ Uber"` and `distance`'s top band into `"30–49 km"`, refit, and check
+that `sleep_quality`'s coefficient (the most robust finding so far) and
+the other point estimates barely move.
+
+```{r sensitivity, eval = FALSE, echo = TRUE}
+data_collapsed <- data %>%
+  mutate(
+    main_mode_c = dplyr::recode(as.character(main_mode),
+                                 "Train" = "Three-wheeler / PickMe / Uber"),
+    main_mode_c = relevel(factor(main_mode_c), ref = "Bus"),
+    distance_num_c = pmin(distance_num, 4)   # merge "50 km or more" into "30–49 km"
+  )
+
+m_full_collapsed <- polr(
+  stress_level ~ main_mode_c + distance_num_c + vehicle_changes_num +
+    wait_time_num + seat + sleep_quality_num + workload_pressure_num,
+  data = data_collapsed, Hess = TRUE
+)
+summary(m_full_collapsed)
+```
+
+# 10. Save results
+
+```{r save-results}
+write_xlsx(
+  list(
+    "m_full coefficients" = as.data.frame(round(ctable, 4)) %>%
+      tibble::rownames_to_column("term"),
+    "m_full odds ratios"  = as.data.frame(round(or_ci, 3)) %>%
+      tibble::rownames_to_column("term"),
+    "m_alt coefficients"  = as.data.frame(round(ctable_alt, 4)) %>%
+      tibble::rownames_to_column("term")
+  ),
+  "tables/model-results.xlsx"
+)
+```
