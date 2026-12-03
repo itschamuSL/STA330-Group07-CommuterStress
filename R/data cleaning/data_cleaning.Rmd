@@ -12,10 +12,11 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 ## 1. Load packages
 
 Run this once in the Console first if the packages are not installed:
-`install.packages(c("readxl", "dplyr", "writexl", "knitr", "rmarkdown"))`
+`install.packages(c("readxl", "here", "dplyr", "writexl", "knitr", "rmarkdown"))`
 
 ```{r packages}
 library(readxl)   # read the Excel file
+library(here) # A Simpler Way to Find Your Files 
 library(dplyr)    # data cleaning
 library(writexl)  # write the cleaned Excel file
 library(knitr)    # nice tables in the report
@@ -26,7 +27,7 @@ library(knitr)    # nice tables in the report
 The Excel file must be in the **same folder** as this `.Rmd` file.
 
 ```{r read}
-raw <- read_excel("commuter-survey-complete.xlsx",
+raw <- read_excel(here("data", "raw", "commuter-survey-complete.xlsx"),
                   sheet = "Data (labels)")
 
 dim(raw)   # rows, columns
@@ -39,14 +40,44 @@ The one "Other (please specify)" answer is a relative's home (ඥාති න�
 so it is merged into **Home**.
 
 ```{r residence}
+
+## 3. Residence (A6)
+
 a6 <- "A6 Where do you stay during the semester?"
 
-kable(count(raw, .data[[a6]]), caption = "A6 before merging")
+# Check original categories
+kable(
+  count(raw, .data[[a6]]),
+  caption = "A6 before merging"
+)
 
+# Create working dataset
 data <- raw
 
-kable(count(data, .data[[a6]]), caption = "A6 after merging")
-nrow(data)   # all respondents kept
+# Recode the one Other response:
+# Relative's home -> Home
+
+data <- data %>%
+  mutate(
+    !!a6 := case_when(
+      .data[[a6]] == "Other (please specify)" ~ "Home",
+      TRUE ~ as.character(.data[[a6]])
+    )
+  )
+
+# Verify recoding
+kable(
+  count(data, .data[[a6]]),
+  caption = "A6 after merging"
+)
+
+# Confirm sample size is unchanged
+stopifnot(nrow(data) == nrow(raw))
+
+stopifnot(
+  sum(data[[a6]] == "Home", na.rm = TRUE) == 104
+)
+
 ```
 
 ## 4. Remove unwanted columns
@@ -57,7 +88,7 @@ The A6 residence question itself is kept.
 
 ```{r remove}
 data <- data %>%
-  select(-ID, -Submitted, -Status, -Language, -`Duration (s)`,
+  dplyr::select(-ID, -Submitted, -Status, -Language, -`Duration (s)`,
          -starts_with("A1 "),
          -starts_with("index "),
          -`A6 other (specify)`)
@@ -93,7 +124,7 @@ with clear text labels.
 ```{r b3}
 b3 <- names(data)[startsWith(names(data), "B3 ")]
 
-data[[b3]] <- recode(as.character(data[[b3]]),
+data[[b3]] <- dplyr::recode(as.character(data[[b3]]),
                      "0"         = "No change",
                      "1"         = "1 change",
                      "2"         = "2 changes",
@@ -201,9 +232,15 @@ kable(count(data, stress_level), caption = "Stress level")
 
 ```{r save}
 write_xlsx(list("Cleaned data" = data, "Variable key" = variable_key),
-           "commuter-survey-cleaned.xlsx")
+           here("data", "clean",
+           "commuter-survey-cleaned.xlsx"
+           )
+)
 ```
 
 The cleaned file **commuter-survey-cleaned.xlsx** is saved in the same folder as
 this `.Rmd` file: `r nrow(data)` respondents and `r ncol(data)` variables.
 It has two sheets: **Cleaned data** and **Variable key**.
+
+
+
