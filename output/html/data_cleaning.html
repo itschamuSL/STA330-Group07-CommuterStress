@@ -613,6 +613,29 @@ kable(
 </tr>
 </tbody>
 </table>
+<pre class="r"><code># Identify public transport users who selected Not applicable
+b6_review &lt;- raw %&gt;%
+  filter(
+    .data[[b2]] %in% c(&quot;Bus&quot;, &quot;Train&quot;),
+    .data[[b6]] == &quot;Not applicable (walk / bicycle)&quot;
+  )
+
+cat(
+  &quot;Public transport users selecting Not applicable:&quot;,
+  nrow(b6_review),
+  &quot;\n&quot;
+)</code></pre>
+<pre><code>## Public transport users selecting Not applicable: 2</code></pre>
+<pre class="r"><code>print(
+  b6_review %&gt;%
+    dplyr::select(ID, all_of(b2), all_of(b6))
+)</code></pre>
+<pre><code>## # A tibble: 2 × 3
+##   ID                   `B2 Main transport mode` B6 During the journey, do you u…¹
+##   &lt;chr&gt;                &lt;chr&gt;                    &lt;chr&gt;                            
+## 1 MCMLutXgXmTrHZhX0FFh Train                    Not applicable (walk / bicycle)  
+## 2 Ijufp2Eq1L5oUfVwsZ2O Bus                      Not applicable (walk / bicycle)  
+## # ℹ abbreviated name: ¹​`B6 During the journey, do you usually get a seat?`</code></pre>
 </div>
 <div id="residence-a6" class="section level2">
 <h2>3. Residence (A6)</h2>

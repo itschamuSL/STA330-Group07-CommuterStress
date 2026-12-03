@@ -129,6 +129,25 @@ kable(
 )
 ```
 
+```{r}
+# Identify public transport users who selected Not applicable
+b6_review <- raw %>%
+  filter(
+    .data[[b2]] %in% c("Bus", "Train"),
+    .data[[b6]] == "Not applicable (walk / bicycle)"
+  )
+
+cat(
+  "Public transport users selecting Not applicable:",
+  nrow(b6_review),
+  "\n"
+)
+
+print(
+  b6_review %>%
+    dplyr::select(ID, all_of(b2), all_of(b6))
+)
+```
 
 
 ## 3. Residence (A6)
