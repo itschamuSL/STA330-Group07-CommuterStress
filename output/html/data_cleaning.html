@@ -379,6 +379,241 @@ library(knitr)    # nice tables in the report</code></pre>
 dim(raw)   # rows, columns</code></pre>
 <pre><code>## [1] 132  33</code></pre>
 </div>
+<div id="data-quality-checks" class="section level2">
+<h2>2.1 Data quality checks</h2>
+<pre class="r"><code># Check sample size
+stopifnot(nrow(raw) == 132)
+
+cat(&quot;Number of respondents:&quot;, nrow(raw), &quot;\n&quot;)</code></pre>
+<pre><code>## Number of respondents: 132</code></pre>
+<pre class="r"><code># Check consent
+consent &lt;- &quot;A1 Do you agree to take part in this survey?&quot;
+
+stopifnot(
+  all(raw[[consent]] == &quot;Yes, I agree&quot;)
+)
+
+# Check eligibility
+days &lt;- &quot;A2 How many days a week do you usually travel to the university?&quot;
+
+print(table(raw[[days]], useNA = &quot;always&quot;))</code></pre>
+<pre><code>## 
+##       3–4 days 5 days or more           &lt;NA&gt; 
+##             70             62              0</code></pre>
+<pre class="r"><code>stopifnot(
+  all(raw[[days]] %in% c(&quot;3–4 days&quot;, &quot;5 days or more&quot;))
+)
+
+# Check duplicate records
+cat(&quot;Duplicate rows:&quot;, sum(duplicated(raw)), &quot;\n&quot;)</code></pre>
+<pre><code>## Duplicate rows: 0</code></pre>
+<pre class="r"><code>cat(&quot;Duplicate IDs:&quot;, sum(duplicated(raw$ID)), &quot;\n&quot;)</code></pre>
+<pre><code>## Duplicate IDs: 0</code></pre>
+<pre class="r"><code>stopifnot(
+  sum(duplicated(raw)) == 0,
+  sum(duplicated(raw$ID)) == 0
+)
+
+# Missing-value summary
+missing_summary &lt;- data.frame(
+  Variable = names(raw),
+  Missing_Count = colSums(is.na(raw)),
+  Missing_Percentage = round(
+    colMeans(is.na(raw)) * 100, 2
+  )
+)
+
+kable(
+  filter(missing_summary, Missing_Count &gt; 0),
+  caption = &quot;Missing-value summary&quot;
+)</code></pre>
+<table>
+<caption>Missing-value summary</caption>
+<colgroup>
+<col width="36%" />
+<col width="36%" />
+<col width="11%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="left">Variable</th>
+<th align="right">Missing_Count</th>
+<th align="right">Missing_Percentage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">A6 other (specify)</td>
+<td align="left">A6 other (specify)</td>
+<td align="right">131</td>
+<td align="right">99.24</td>
+</tr>
+<tr class="even">
+<td align="left">D3 How crowded was your bus or train today?</td>
+<td align="left">D3 How crowded was your bus or train today?</td>
+<td align="right">53</td>
+<td align="right">40.15</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Check structural missingness in D3
+d3 &lt;- names(raw)[startsWith(names(raw), &quot;D3 &quot;)]
+
+b2 &lt;- names(raw)[startsWith(names(raw), &quot;B2 &quot;)]
+
+stopifnot(length(d3) == 1, length(b2) == 1)
+
+# Missing D3 responses by main transport mode
+d3_check &lt;- raw %&gt;%
+  group_by(.data[[b2]]) %&gt;%
+  summarise(
+    Respondents = n(),
+    D3_Missing = sum(is.na(.data[[d3]])),
+    .groups = &quot;drop&quot;
+  )
+
+kable(
+  d3_check,
+  caption = &quot;D3 missing responses by transport mode&quot;
+)</code></pre>
+<table>
+<caption>D3 missing responses by transport mode</caption>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="right">Respondents</th>
+<th align="right">D3_Missing</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="right">73</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="right">27</td>
+<td align="right">27</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="right">8</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="right">6</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="right">18</td>
+<td align="right">18</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Confirm D3 is missing only for non-bus/train users
+public_transport &lt;- c(&quot;Bus&quot;, &quot;Train&quot;)
+
+stopifnot(
+  all(
+    !is.na(raw[[d3]]) |
+      !raw[[b2]] %in% public_transport
+  )
+)
+
+# Check B6 responses
+b6 &lt;- names(raw)[startsWith(names(raw), &quot;B6 &quot;)]
+
+stopifnot(length(b6) == 1)
+
+b6_check &lt;- raw %&gt;%
+  group_by(.data[[b2]], .data[[b6]]) %&gt;%
+  summarise(
+    Frequency = n(),
+    .groups = &quot;drop&quot;
+  )
+
+kable(
+  b6_check,
+  caption = &quot;Seating responses by transport mode&quot;
+)</code></pre>
+<table style="width:100%;">
+<caption>Seating responses by transport mode</caption>
+<colgroup>
+<col width="42%" />
+<col width="47%" />
+<col width="9%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="left">B6 During the journey, do you usually get a seat?</th>
+<th align="right">Frequency</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Usually get a seat</td>
+<td align="right">43</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Usually stand</td>
+<td align="right">29</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">15</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Usually get a seat</td>
+<td align="right">12</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Usually get a seat</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Usually get a seat</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Usually stand</td>
+<td align="right">4</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">18</td>
+</tr>
+</tbody>
+</table>
+</div>
 <div id="residence-a6" class="section level2">
 <h2>3. Residence (A6)</h2>
 <p>All respondents are kept (home, boarding place and university

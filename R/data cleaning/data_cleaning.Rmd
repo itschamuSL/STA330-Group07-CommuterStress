@@ -32,6 +32,104 @@ raw <- read_excel(here("data", "raw", "commuter-survey-complete.xlsx"),
 
 dim(raw)   # rows, columns
 ```
+## 2.1 Data quality checks
+
+```{r}
+
+# Check sample size
+stopifnot(nrow(raw) == 132)
+
+cat("Number of respondents:", nrow(raw), "\n")
+
+# Check consent
+consent <- "A1 Do you agree to take part in this survey?"
+
+stopifnot(
+  all(raw[[consent]] == "Yes, I agree")
+)
+
+# Check eligibility
+days <- "A2 How many days a week do you usually travel to the university?"
+
+print(table(raw[[days]], useNA = "always"))
+
+stopifnot(
+  all(raw[[days]] %in% c("3–4 days", "5 days or more"))
+)
+
+# Check duplicate records
+cat("Duplicate rows:", sum(duplicated(raw)), "\n")
+cat("Duplicate IDs:", sum(duplicated(raw$ID)), "\n")
+
+stopifnot(
+  sum(duplicated(raw)) == 0,
+  sum(duplicated(raw$ID)) == 0
+)
+
+# Missing-value summary
+missing_summary <- data.frame(
+  Variable = names(raw),
+  Missing_Count = colSums(is.na(raw)),
+  Missing_Percentage = round(
+    colMeans(is.na(raw)) * 100, 2
+  )
+)
+
+kable(
+  filter(missing_summary, Missing_Count > 0),
+  caption = "Missing-value summary"
+)
+
+# Check structural missingness in D3
+d3 <- names(raw)[startsWith(names(raw), "D3 ")]
+
+b2 <- names(raw)[startsWith(names(raw), "B2 ")]
+
+stopifnot(length(d3) == 1, length(b2) == 1)
+
+# Missing D3 responses by main transport mode
+d3_check <- raw %>%
+  group_by(.data[[b2]]) %>%
+  summarise(
+    Respondents = n(),
+    D3_Missing = sum(is.na(.data[[d3]])),
+    .groups = "drop"
+  )
+
+kable(
+  d3_check,
+  caption = "D3 missing responses by transport mode"
+)
+
+# Confirm D3 is missing only for non-bus/train users
+public_transport <- c("Bus", "Train")
+
+stopifnot(
+  all(
+    !is.na(raw[[d3]]) |
+      !raw[[b2]] %in% public_transport
+  )
+)
+
+# Check B6 responses
+b6 <- names(raw)[startsWith(names(raw), "B6 ")]
+
+stopifnot(length(b6) == 1)
+
+b6_check <- raw %>%
+  group_by(.data[[b2]], .data[[b6]]) %>%
+  summarise(
+    Frequency = n(),
+    .groups = "drop"
+  )
+
+kable(
+  b6_check,
+  caption = "Seating responses by transport mode"
+)
+```
+
+
 
 ## 3. Residence (A6)
 
