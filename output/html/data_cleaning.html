@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-12-03" />
+<meta name="date" content="2026-12-04" />
 
 <title>Commuter Friction Survey – Data Cleaning</title>
 
@@ -354,7 +354,7 @@ display: none;
 Cleaning</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-12-03</h4>
+<h4 class="date">2026-12-04</h4>
 
 </div>
 
@@ -362,12 +362,13 @@ Reports</h4>
 <div id="load-packages" class="section level2">
 <h2>1. Load packages</h2>
 <p>Run this once in the Console first if the packages are not installed:
-<code>install.packages(c(&quot;readxl&quot;, &quot;here&quot;, &quot;dplyr&quot;, &quot;writexl&quot;, &quot;knitr&quot;, &quot;rmarkdown&quot;))</code></p>
+<code>install.packages(c(&quot;readxl&quot;, &quot;here&quot;, &quot;dplyr&quot;, &quot;stringr&quot;, &quot;writexl&quot;, &quot;knitr&quot;, &quot;rmarkdown&quot;))</code></p>
 <pre class="r"><code>library(readxl)   # read the Excel file
 library(here) # A Simpler Way to Find Your Files 
 library(dplyr)    # data cleaning
 library(writexl)  # write the cleaned Excel file
-library(knitr)    # nice tables in the report</code></pre>
+library(knitr)    # nice tables in the report
+library(stringr) # Simple, Consistent Wrappers for Common String Operations </code></pre>
 </div>
 <div id="read-the-raw-data" class="section level2">
 <h2>2. Read the raw data</h2>
@@ -768,11 +769,17 @@ names(data)</code></pre>
 <div id="faculty-a3-keep-the-top-5-merge-the-rest" class="section level2">
 <h2>5. Faculty (A3): keep the top 5, merge the rest</h2>
 <p>The top 5 are worked out from all respondents.</p>
-<pre class="r"><code>a3 &lt;- &quot;A3 Your faculty&quot;
+<pre class="r"><code>## 5. Faculty (A3)
 
-kable(count(data, .data[[a3]], sort = TRUE), caption = &quot;A3 before merging&quot;)</code></pre>
+a3 &lt;- &quot;A3 Your faculty&quot;
+
+# Preserve original faculty categories
+kable(
+  count(data, .data[[a3]], sort = TRUE),
+  caption = &quot;Faculty distribution&quot;
+)</code></pre>
 <table>
-<caption>A3 before merging</caption>
+<caption>Faculty distribution</caption>
 <thead>
 <tr class="header">
 <th align="left">A3 Your faculty</th>
@@ -818,19 +825,29 @@ kable(count(data, .data[[a3]], sort = TRUE), caption = &quot;A3 before merging&q
 </tr>
 </tbody>
 </table>
-<pre class="r"><code>top5 &lt;- data %&gt;%
+<pre class="r"><code># Create a separate grouped variable for optional
+# descriptive summaries
+
+top5 &lt;- data %&gt;%
   count(.data[[a3]], sort = TRUE) %&gt;%
   slice_head(n = 5) %&gt;%
   pull(1)
 
-data[[a3]] &lt;- ifelse(data[[a3]] %in% top5, data[[a3]], &quot;Other faculties&quot;)
+data$faculty_grouped &lt;- case_when(
+  data[[a3]] %in% top5 ~ as.character(data[[a3]]),
+  TRUE ~ &quot;Other faculties&quot;
+)
 
-kable(count(data, .data[[a3]], sort = TRUE), caption = &quot;A3 after merging&quot;)</code></pre>
+# Verify grouped variable
+kable(
+  count(data, faculty_grouped, sort = TRUE),
+  caption = &quot;Grouped faculty distribution&quot;
+)</code></pre>
 <table>
-<caption>A3 after merging</caption>
+<caption>Grouped faculty distribution</caption>
 <thead>
 <tr class="header">
-<th align="left">A3 Your faculty</th>
+<th align="left">faculty_grouped</th>
 <th align="right">n</th>
 </tr>
 </thead>
@@ -942,19 +959,54 @@ Excel file.</p>
   D4  = &quot;weather_impact&quot;      # Weather made commute harder today
 )
 
-# The question code is the first word of each heading (e.g. &quot;B3&quot;)
-old_headings &lt;- names(data)
-codes        &lt;- sub(&quot; .*&quot;, &quot;&quot;, old_headings)
 
+# Identify the original survey question columns only
+old_headings &lt;- names(data)[names(data) != &quot;faculty_grouped&quot;]
+
+# Extract the question codes
+codes &lt;- sub(&quot; .*&quot;, &quot;&quot;, old_headings)
+
+# Check that every survey question has a mapping
+stopifnot(
+  length(codes) == length(old_headings),
+  !anyDuplicated(codes),
+  all(codes %in% names(new_names)),
+  all(!is.na(new_names[codes]))
+)
+
+# Create the variable key for the original survey questions
 variable_key &lt;- data.frame(
   variable = unname(new_names[codes]),
-  code     = codes,
+  code = codes,
   question = sub(&quot;^\\S+ &quot;, &quot;&quot;, old_headings)
 )
 
-names(data) &lt;- new_names[codes]
+# Rename only the original survey question columns
+names(data)[names(data) != &quot;faculty_grouped&quot;] &lt;-
+  unname(new_names[codes])
 
-kable(variable_key, caption = &quot;Variable key&quot;)</code></pre>
+# Add the grouped faculty variable to the variable key
+variable_key &lt;- rbind(
+  variable_key,
+  data.frame(
+    variable = &quot;faculty_grouped&quot;,
+    code = &quot;A3&quot;,
+    question = &quot;Grouped faculty categories for descriptive summaries&quot;
+  )
+)
+
+# Check the resulting column names
+names(data)</code></pre>
+<pre><code>##  [1] &quot;days_per_week&quot;     &quot;faculty&quot;           &quot;study_year&quot;       
+##  [4] &quot;gender&quot;            &quot;residence&quot;         &quot;distance&quot;         
+##  [7] &quot;main_mode&quot;         &quot;vehicle_changes&quot;   &quot;access_mode&quot;      
+## [10] &quot;egress_mode&quot;       &quot;seat&quot;              &quot;late_arrivals&quot;    
+## [13] &quot;trip_time&quot;         &quot;wait_time&quot;         &quot;departure_time&quot;   
+## [16] &quot;travel_budget&quot;     &quot;feel_unsafe&quot;       &quot;stressed_relaxed&quot; 
+## [19] &quot;worried_confident&quot; &quot;hurried_calm&quot;      &quot;stress_these_days&quot;
+## [22] &quot;sleep_quality&quot;     &quot;workload_pressure&quot; &quot;crowding&quot;         
+## [25] &quot;weather_impact&quot;    &quot;faculty_grouped&quot;</code></pre>
+<pre class="r"><code>kable(variable_key, caption = &quot;Variable key&quot;)</code></pre>
 <table>
 <caption>Variable key</caption>
 <colgroup>
@@ -1110,6 +1162,12 @@ today?</td>
 <td align="left">Did weather conditions (heat, humidity, or rain) make
 your commute harder tod</td>
 </tr>
+<tr class="even">
+<td align="left">faculty_grouped</td>
+<td align="left">A3</td>
+<td align="left">Grouped faculty categories for descriptive
+summaries</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1127,11 +1185,26 @@ stress.</li>
 below −1 = Low.</li>
 </ul>
 <pre class="r"><code># Take the leading number from each label, e.g. &quot;-2 Quite stressed&quot; -&gt; -2
-score_of &lt;- function(x) as.numeric(sub(&quot; .*&quot;, &quot;&quot;, x))
+score_of &lt;- function(x) {
+  x &lt;- as.character(x)
+
+  as.numeric(
+    stringr::str_extract(
+      stringr::str_trim(x),
+      &quot;^[+-]?[0-3](?=\\s|$)&quot;
+    )
+  )
+}
 
 c1 &lt;- score_of(data$stressed_relaxed)
 c2 &lt;- score_of(data$worried_confident)
 c3 &lt;- score_of(data$hurried_calm)
+
+stopifnot(
+  all(is.na(c1) | c1 %in% -3:3),
+  all(is.na(c2) | c2 %in% -3:3),
+  all(is.na(c3) | c3 %in% -3:3)
+)
 
 raw_score &lt;- -(c1 + c2 + c3) / 3
 
@@ -1224,7 +1297,7 @@ summary(data$stress_score)</code></pre>
 )</code></pre>
 <p>The cleaned file <strong>commuter-survey-cleaned.xlsx</strong> is
 saved in the same folder as this <code>.Rmd</code> file: 132 respondents
-and 27 variables. It has two sheets: <strong>Cleaned data</strong> and
+and 28 variables. It has two sheets: <strong>Cleaned data</strong> and
 <strong>Variable key</strong>.</p>
 </div>
 

@@ -12,7 +12,7 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
 ## 1. Load packages
 
 Run this once in the Console first if the packages are not installed:
-`install.packages(c("readxl", "here", "dplyr", "writexl", "knitr", "rmarkdown"))`
+`install.packages(c("readxl", "here", "dplyr", "stringr", "writexl", "knitr", "rmarkdown"))`
 
 ```{r packages}
 library(readxl)   # read the Excel file
@@ -20,6 +20,7 @@ library(here) # A Simpler Way to Find Your Files
 library(dplyr)    # data cleaning
 library(writexl)  # write the cleaned Excel file
 library(knitr)    # nice tables in the report
+library(stringr) # Simple, Consistent Wrappers for Common String Operations 
 ```
 
 ## 2. Read the raw data
@@ -218,18 +219,36 @@ names(data)
 The top 5 are worked out from all respondents.
 
 ```{r faculty}
+
+## 5. Faculty (A3)
+
 a3 <- "A3 Your faculty"
 
-kable(count(data, .data[[a3]], sort = TRUE), caption = "A3 before merging")
+# Preserve original faculty categories
+kable(
+  count(data, .data[[a3]], sort = TRUE),
+  caption = "Faculty distribution"
+)
+
+# Create a separate grouped variable for optional
+# descriptive summaries
 
 top5 <- data %>%
   count(.data[[a3]], sort = TRUE) %>%
   slice_head(n = 5) %>%
   pull(1)
 
-data[[a3]] <- ifelse(data[[a3]] %in% top5, data[[a3]], "Other faculties")
+data$faculty_grouped <- case_when(
+  data[[a3]] %in% top5 ~ as.character(data[[a3]]),
+  TRUE ~ "Other faculties"
+)
 
-kable(count(data, .data[[a3]], sort = TRUE), caption = "A3 after merging")
+# Verify grouped variable
+kable(
+  count(data, faculty_grouped, sort = TRUE),
+  caption = "Grouped faculty distribution"
+)
+
 ```
 
 ## 6. Vehicle changes (B3): relabel as text categories
@@ -284,20 +303,49 @@ new_names <- c(
   D4  = "weather_impact"      # Weather made commute harder today
 )
 
-# The question code is the first word of each heading (e.g. "B3")
-old_headings <- names(data)
-codes        <- sub(" .*", "", old_headings)
 
+# Identify the original survey question columns only
+old_headings <- names(data)[names(data) != "faculty_grouped"]
+
+# Extract the question codes
+codes <- sub(" .*", "", old_headings)
+
+# Check that every survey question has a mapping
+stopifnot(
+  length(codes) == length(old_headings),
+  !anyDuplicated(codes),
+  all(codes %in% names(new_names)),
+  all(!is.na(new_names[codes]))
+)
+
+# Create the variable key for the original survey questions
 variable_key <- data.frame(
   variable = unname(new_names[codes]),
-  code     = codes,
+  code = codes,
   question = sub("^\\S+ ", "", old_headings)
 )
 
-names(data) <- new_names[codes]
+# Rename only the original survey question columns
+names(data)[names(data) != "faculty_grouped"] <-
+  unname(new_names[codes])
+
+# Add the grouped faculty variable to the variable key
+variable_key <- rbind(
+  variable_key,
+  data.frame(
+    variable = "faculty_grouped",
+    code = "A3",
+    question = "Grouped faculty categories for descriptive summaries"
+  )
+)
+
+# Check the resulting column names
+names(data)
 
 kable(variable_key, caption = "Variable key")
+
 ```
+
 
 ## 8. Commute Stress Score (STS) and stress level
 
@@ -311,11 +359,26 @@ Based on the STS Stress Score Guide:
 
 ```{r stress}
 # Take the leading number from each label, e.g. "-2 Quite stressed" -> -2
-score_of <- function(x) as.numeric(sub(" .*", "", x))
+score_of <- function(x) {
+  x <- as.character(x)
+
+  as.numeric(
+    stringr::str_extract(
+      stringr::str_trim(x),
+      "^[+-]?[0-3](?=\\s|$)"
+    )
+  )
+}
 
 c1 <- score_of(data$stressed_relaxed)
 c2 <- score_of(data$worried_confident)
 c3 <- score_of(data$hurried_calm)
+
+stopifnot(
+  all(is.na(c1) | c1 %in% -3:3),
+  all(is.na(c2) | c2 %in% -3:3),
+  all(is.na(c3) | c3 %in% -3:3)
+)
 
 raw_score <- -(c1 + c2 + c3) / 3
 
