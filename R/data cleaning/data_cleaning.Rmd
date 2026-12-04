@@ -531,5 +531,77 @@ The cleaned file **commuter-survey-cleaned.xlsx** is saved in the same folder as
 this `.Rmd` file: `r nrow(data)` respondents and `r ncol(data)` variables.
 It has two sheets: **Cleaned data** and **Variable key**.
 
+## 10.1 Validate the exported workbook
 
+```{r}
+
+cleaned_path <- here(
+  "data", "clean",
+  "commuter-survey-cleaned.xlsx"
+)
+
+# Check that both expected sheets were saved
+saved_sheets <- readxl::excel_sheets(cleaned_path)
+
+stopifnot(
+  identical(
+    saved_sheets,
+    c("Cleaned data", "Variable key")
+  )
+)
+
+# Read both sheets back from the exported workbook
+saved_data <- readxl::read_excel(
+  cleaned_path,
+  sheet = "Cleaned data"
+)
+
+saved_key <- readxl::read_excel(
+  cleaned_path,
+  sheet = "Variable key"
+)
+
+# Check the cleaned dataset structure
+stopifnot(
+  nrow(saved_data) == nrow(data),
+  ncol(saved_data) == ncol(data),
+  identical(names(saved_data), names(data))
+)
+
+# Check the variable key structure
+stopifnot(
+  nrow(saved_key) == nrow(variable_key),
+  identical(names(saved_key), names(variable_key)),
+  identical(
+    as.character(saved_key$variable),
+    as.character(variable_key$variable)
+  ),
+  identical(
+    as.character(saved_key$code),
+    as.character(variable_key$code)
+  )
+)
+
+# Check that the exported stress scores and categories
+# match the values in the original in-memory dataset
+stopifnot(
+  isTRUE(
+    all.equal(
+      as.numeric(saved_data$stress_score),
+      as.numeric(data$stress_score),
+      tolerance = 1e-10,
+      check.attributes = FALSE
+    )
+  ),
+  identical(
+    as.character(saved_data$stress_level),
+    as.character(data$stress_level)
+  )
+)
+
+cat("Export validation passed.\n")
+cat("Rows:", nrow(saved_data), "\n")
+cat("Columns:", ncol(saved_data), "\n")
+cat("Sheets:", paste(saved_sheets, collapse = ", "), "\n")
+```
 

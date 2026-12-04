@@ -1434,6 +1434,81 @@ saved in the same folder as this <code>.Rmd</code> file: 132 respondents
 and 28 variables. It has two sheets: <strong>Cleaned data</strong> and
 <strong>Variable key</strong>.</p>
 </div>
+<div id="validate-the-exported-workbook" class="section level2">
+<h2>10.1 Validate the exported workbook</h2>
+<pre class="r"><code>cleaned_path &lt;- here(
+  &quot;data&quot;, &quot;clean&quot;,
+  &quot;commuter-survey-cleaned.xlsx&quot;
+)
+
+# Check that both expected sheets were saved
+saved_sheets &lt;- readxl::excel_sheets(cleaned_path)
+
+stopifnot(
+  identical(
+    saved_sheets,
+    c(&quot;Cleaned data&quot;, &quot;Variable key&quot;)
+  )
+)
+
+# Read both sheets back from the exported workbook
+saved_data &lt;- readxl::read_excel(
+  cleaned_path,
+  sheet = &quot;Cleaned data&quot;
+)
+
+saved_key &lt;- readxl::read_excel(
+  cleaned_path,
+  sheet = &quot;Variable key&quot;
+)
+
+# Check the cleaned dataset structure
+stopifnot(
+  nrow(saved_data) == nrow(data),
+  ncol(saved_data) == ncol(data),
+  identical(names(saved_data), names(data))
+)
+
+# Check the variable key structure
+stopifnot(
+  nrow(saved_key) == nrow(variable_key),
+  identical(names(saved_key), names(variable_key)),
+  identical(
+    as.character(saved_key$variable),
+    as.character(variable_key$variable)
+  ),
+  identical(
+    as.character(saved_key$code),
+    as.character(variable_key$code)
+  )
+)
+
+# Check that the exported stress scores and categories
+# match the values in the original in-memory dataset
+stopifnot(
+  isTRUE(
+    all.equal(
+      as.numeric(saved_data$stress_score),
+      as.numeric(data$stress_score),
+      tolerance = 1e-10,
+      check.attributes = FALSE
+    )
+  ),
+  identical(
+    as.character(saved_data$stress_level),
+    as.character(data$stress_level)
+  )
+)
+
+cat(&quot;Export validation passed.\n&quot;)</code></pre>
+<pre><code>## Export validation passed.</code></pre>
+<pre class="r"><code>cat(&quot;Rows:&quot;, nrow(saved_data), &quot;\n&quot;)</code></pre>
+<pre><code>## Rows: 132</code></pre>
+<pre class="r"><code>cat(&quot;Columns:&quot;, ncol(saved_data), &quot;\n&quot;)</code></pre>
+<pre><code>## Columns: 28</code></pre>
+<pre class="r"><code>cat(&quot;Sheets:&quot;, paste(saved_sheets, collapse = &quot;, &quot;), &quot;\n&quot;)</code></pre>
+<pre><code>## Sheets: Cleaned data, Variable key</code></pre>
+</div>
 
 
 
