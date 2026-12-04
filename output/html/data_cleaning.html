@@ -1210,9 +1210,10 @@ raw_score &lt;- -(c1 + c2 + c3) / 3
 
 data$stress_score &lt;- round(raw_score, 2)
 data$stress_level &lt;- case_when(
-  raw_score &gt;  1 ~ &quot;High&quot;,
-  raw_score &lt; -1 ~ &quot;Low&quot;,
-  TRUE           ~ &quot;Moderate&quot;     # -1 to +1, including exactly -1 and +1
+  is.na(raw_score) ~ NA_character_,   #This preserves the existing cut-offs. It changes only the classification of respondents with incomplete stress scores: they will now remain NA.
+  raw_score &gt; 1    ~ &quot;High&quot;,
+  raw_score &lt; -1   ~ &quot;Low&quot;,
+  TRUE             ~ &quot;Moderate&quot;
 )
 
 # Check against the worked examples in the guide (A = +2.00 High,
@@ -1288,8 +1289,141 @@ summary(data$stress_score)</code></pre>
 </tbody>
 </table>
 </div>
+<div id="final-validation" class="section level2">
+<h2>9. Final validation</h2>
+<pre class="r"><code>## 9. Final validation
+
+# 1. Check column names
+stopifnot(
+  !anyNA(names(data)),
+  !any(names(data) == &quot;&quot;),
+  !anyDuplicated(names(data))
+)
+
+# 2. Check sample size
+stopifnot(
+  nrow(data) == nrow(raw),
+  nrow(data) == 132
+)
+
+# 3. Check expected variables
+required_variables &lt;- c(
+  &quot;faculty&quot;,
+  &quot;faculty_grouped&quot;,
+  &quot;stressed_relaxed&quot;,
+  &quot;worried_confident&quot;,
+  &quot;hurried_calm&quot;,
+  &quot;stress_score&quot;,
+  &quot;stress_level&quot;
+)
+
+stopifnot(all(required_variables %in% names(data)))
+
+# 4. Check stress score range
+stopifnot(
+  all(
+    is.na(data$stress_score) |
+      data$stress_score &gt;= -3 &amp; data$stress_score &lt;= 3
+  )
+)
+
+# 5. Check stress-level categories
+print(table(data$stress_level, useNA = &quot;always&quot;))</code></pre>
+<pre><code>## 
+##     High      Low Moderate     &lt;NA&gt; 
+##       32       15       85        0</code></pre>
+<pre class="r"><code># 6. Check that missing scores have missing stress levels
+stopifnot(
+  all(
+    is.na(data$stress_score) ==
+      is.na(data$stress_level)
+  )
+)
+
+# 7. Check faculty categories
+print(count(data, faculty, sort = TRUE))</code></pre>
+<pre><code>## # A tibble: 9 × 2
+##   faculty                             n
+##   &lt;chr&gt;                           &lt;int&gt;
+## 1 Applied Sciences                   66
+## 2 Management Studies and Commerce    17
+## 3 Engineering                        15
+## 4 Computing                          11
+## 5 Technology                          9
+## 6 Humanities and Social Sciences      6
+## 7 Medical Sciences                    4
+## 8 Allied Health Sciences              3
+## 9 Dental Sciences                     1</code></pre>
+<pre class="r"><code>print(count(data, faculty_grouped, sort = TRUE))</code></pre>
+<pre><code>## # A tibble: 6 × 2
+##   faculty_grouped                     n
+##   &lt;chr&gt;                           &lt;int&gt;
+## 1 Applied Sciences                   66
+## 2 Management Studies and Commerce    17
+## 3 Engineering                        15
+## 4 Other faculties                    14
+## 5 Computing                          11
+## 6 Technology                          9</code></pre>
+<pre class="r"><code># 8. Check missingness in the three STS items
+score_check &lt;- data.frame(
+  Item = c(
+    &quot;stressed_relaxed&quot;,
+    &quot;worried_confident&quot;,
+    &quot;hurried_calm&quot;
+  ),
+  Original_missing = c(
+    sum(is.na(data$stressed_relaxed)),
+    sum(is.na(data$worried_confident)),
+    sum(is.na(data$hurried_calm))
+  ),
+  Parsed_missing = c(
+    sum(is.na(c1)),
+    sum(is.na(c2)),
+    sum(is.na(c3))
+  )
+)
+
+print(score_check)</code></pre>
+<pre><code>##                Item Original_missing Parsed_missing
+## 1  stressed_relaxed                0              0
+## 2 worried_confident                0              0
+## 3      hurried_calm                0              0</code></pre>
+<pre class="r"><code># Confirm that every non-missing STS response was successfully parsed
+stopifnot(
+  all(is.na(data$stressed_relaxed) | !is.na(c1)),
+  all(is.na(data$worried_confident) | !is.na(c2)),
+  all(is.na(data$hurried_calm) | !is.na(c3))
+)
+
+# Show non-missing responses that were not converted into scores
+cat(&quot;Unparsed C1 responses:\n&quot;)</code></pre>
+<pre><code>## Unparsed C1 responses:</code></pre>
+<pre class="r"><code>print(unique(
+  data$stressed_relaxed[
+    !is.na(data$stressed_relaxed) &amp; is.na(c1)
+  ]
+))</code></pre>
+<pre><code>## character(0)</code></pre>
+<pre class="r"><code>cat(&quot;Unparsed C2 responses:\n&quot;)</code></pre>
+<pre><code>## Unparsed C2 responses:</code></pre>
+<pre class="r"><code>print(unique(
+  data$worried_confident[
+    !is.na(data$worried_confident) &amp; is.na(c2)
+  ]
+))</code></pre>
+<pre><code>## character(0)</code></pre>
+<pre class="r"><code>cat(&quot;Unparsed C3 responses:\n&quot;)</code></pre>
+<pre><code>## Unparsed C3 responses:</code></pre>
+<pre class="r"><code>print(unique(
+  data$hurried_calm[
+    !is.na(data$hurried_calm) &amp; is.na(c3)
+  ]
+))</code></pre>
+<pre><code>## character(0)</code></pre>
+<pre class="r"><code># This is important because a response can be present in the original data but still become NA if score_of() does not recognise its label.</code></pre>
+</div>
 <div id="save-the-cleaned-data" class="section level2">
-<h2>9. Save the cleaned data</h2>
+<h2>10. Save the cleaned data</h2>
 <pre class="r"><code>write_xlsx(list(&quot;Cleaned data&quot; = data, &quot;Variable key&quot; = variable_key),
            here(&quot;data&quot;, &quot;clean&quot;,
            &quot;commuter-survey-cleaned.xlsx&quot;

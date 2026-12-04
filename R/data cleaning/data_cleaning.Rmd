@@ -482,7 +482,12 @@ score_check <- data.frame(
 
 print(score_check)
 
-
+# Confirm that every non-missing STS response was successfully parsed
+stopifnot(
+  all(is.na(data$stressed_relaxed) | !is.na(c1)),
+  all(is.na(data$worried_confident) | !is.na(c2)),
+  all(is.na(data$hurried_calm) | !is.na(c3))
+)
 
 # Show non-missing responses that were not converted into scores
 cat("Unparsed C1 responses:\n")
