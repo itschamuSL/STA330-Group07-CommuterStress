@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-11-24" />
+<meta name="date" content="2026-12-03" />
 
 <title>Commuter Friction Survey – Data Cleaning</title>
 
@@ -354,7 +354,7 @@ display: none;
 Cleaning</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-11-24</h4>
+<h4 class="date">2026-12-03</h4>
 
 </div>
 
@@ -362,8 +362,9 @@ Reports</h4>
 <div id="load-packages" class="section level2">
 <h2>1. Load packages</h2>
 <p>Run this once in the Console first if the packages are not installed:
-<code>install.packages(c(&quot;readxl&quot;, &quot;dplyr&quot;, &quot;writexl&quot;, &quot;knitr&quot;, &quot;rmarkdown&quot;))</code></p>
+<code>install.packages(c(&quot;readxl&quot;, &quot;here&quot;, &quot;dplyr&quot;, &quot;writexl&quot;, &quot;knitr&quot;, &quot;rmarkdown&quot;))</code></p>
 <pre class="r"><code>library(readxl)   # read the Excel file
+library(here) # A Simpler Way to Find Your Files 
 library(dplyr)    # data cleaning
 library(writexl)  # write the cleaned Excel file
 library(knitr)    # nice tables in the report</code></pre>
@@ -372,20 +373,284 @@ library(knitr)    # nice tables in the report</code></pre>
 <h2>2. Read the raw data</h2>
 <p>The Excel file must be in the <strong>same folder</strong> as this
 <code>.Rmd</code> file.</p>
-<pre class="r"><code>raw &lt;- read_excel(&quot;commuter-survey-complete.xlsx&quot;,
+<pre class="r"><code>raw &lt;- read_excel(here(&quot;data&quot;, &quot;raw&quot;, &quot;commuter-survey-complete.xlsx&quot;),
                   sheet = &quot;Data (labels)&quot;)
 
 dim(raw)   # rows, columns</code></pre>
 <pre><code>## [1] 132  33</code></pre>
+</div>
+<div id="data-quality-checks" class="section level2">
+<h2>2.1 Data quality checks</h2>
+<pre class="r"><code># Check sample size
+stopifnot(nrow(raw) == 132)
+
+cat(&quot;Number of respondents:&quot;, nrow(raw), &quot;\n&quot;)</code></pre>
+<pre><code>## Number of respondents: 132</code></pre>
+<pre class="r"><code># Check consent
+consent &lt;- &quot;A1 Do you agree to take part in this survey?&quot;
+
+stopifnot(
+  all(raw[[consent]] == &quot;Yes, I agree&quot;)
+)
+
+# Check eligibility
+days &lt;- &quot;A2 How many days a week do you usually travel to the university?&quot;
+
+print(table(raw[[days]], useNA = &quot;always&quot;))</code></pre>
+<pre><code>## 
+##       3–4 days 5 days or more           &lt;NA&gt; 
+##             70             62              0</code></pre>
+<pre class="r"><code>stopifnot(
+  all(raw[[days]] %in% c(&quot;3–4 days&quot;, &quot;5 days or more&quot;))
+)
+
+# Check duplicate records
+cat(&quot;Duplicate rows:&quot;, sum(duplicated(raw)), &quot;\n&quot;)</code></pre>
+<pre><code>## Duplicate rows: 0</code></pre>
+<pre class="r"><code>cat(&quot;Duplicate IDs:&quot;, sum(duplicated(raw$ID)), &quot;\n&quot;)</code></pre>
+<pre><code>## Duplicate IDs: 0</code></pre>
+<pre class="r"><code>stopifnot(
+  sum(duplicated(raw)) == 0,
+  sum(duplicated(raw$ID)) == 0
+)
+
+# Missing-value summary
+missing_summary &lt;- data.frame(
+  Variable = names(raw),
+  Missing_Count = colSums(is.na(raw)),
+  Missing_Percentage = round(
+    colMeans(is.na(raw)) * 100, 2
+  )
+)
+
+kable(
+  filter(missing_summary, Missing_Count &gt; 0),
+  caption = &quot;Missing-value summary&quot;
+)</code></pre>
+<table>
+<caption>Missing-value summary</caption>
+<colgroup>
+<col width="36%" />
+<col width="36%" />
+<col width="11%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="left">Variable</th>
+<th align="right">Missing_Count</th>
+<th align="right">Missing_Percentage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">A6 other (specify)</td>
+<td align="left">A6 other (specify)</td>
+<td align="right">131</td>
+<td align="right">99.24</td>
+</tr>
+<tr class="even">
+<td align="left">D3 How crowded was your bus or train today?</td>
+<td align="left">D3 How crowded was your bus or train today?</td>
+<td align="right">53</td>
+<td align="right">40.15</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Check structural missingness in D3
+d3 &lt;- names(raw)[startsWith(names(raw), &quot;D3 &quot;)]
+
+b2 &lt;- names(raw)[startsWith(names(raw), &quot;B2 &quot;)]
+
+stopifnot(length(d3) == 1, length(b2) == 1)
+
+# Missing D3 responses by main transport mode
+d3_check &lt;- raw %&gt;%
+  group_by(.data[[b2]]) %&gt;%
+  summarise(
+    Respondents = n(),
+    D3_Missing = sum(is.na(.data[[d3]])),
+    .groups = &quot;drop&quot;
+  )
+
+kable(
+  d3_check,
+  caption = &quot;D3 missing responses by transport mode&quot;
+)</code></pre>
+<table>
+<caption>D3 missing responses by transport mode</caption>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="right">Respondents</th>
+<th align="right">D3_Missing</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="right">73</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="right">27</td>
+<td align="right">27</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="right">8</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="right">6</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="right">18</td>
+<td align="right">18</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Confirm D3 is missing only for non-bus/train users
+public_transport &lt;- c(&quot;Bus&quot;, &quot;Train&quot;)
+
+stopifnot(
+  all(
+    !is.na(raw[[d3]]) |
+      !raw[[b2]] %in% public_transport
+  )
+)
+
+# Check B6 responses
+b6 &lt;- names(raw)[startsWith(names(raw), &quot;B6 &quot;)]
+
+stopifnot(length(b6) == 1)
+
+b6_check &lt;- raw %&gt;%
+  group_by(.data[[b2]], .data[[b6]]) %&gt;%
+  summarise(
+    Frequency = n(),
+    .groups = &quot;drop&quot;
+  )
+
+kable(
+  b6_check,
+  caption = &quot;Seating responses by transport mode&quot;
+)</code></pre>
+<table style="width:100%;">
+<caption>Seating responses by transport mode</caption>
+<colgroup>
+<col width="42%" />
+<col width="47%" />
+<col width="9%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="left">B6 During the journey, do you usually get a seat?</th>
+<th align="right">Frequency</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Usually get a seat</td>
+<td align="right">43</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Usually stand</td>
+<td align="right">29</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">15</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Usually get a seat</td>
+<td align="right">12</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Usually get a seat</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Usually get a seat</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Usually stand</td>
+<td align="right">4</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+<td align="right">18</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Identify public transport users who selected Not applicable
+b6_review &lt;- raw %&gt;%
+  filter(
+    .data[[b2]] %in% c(&quot;Bus&quot;, &quot;Train&quot;),
+    .data[[b6]] == &quot;Not applicable (walk / bicycle)&quot;
+  )
+
+cat(
+  &quot;Public transport users selecting Not applicable:&quot;,
+  nrow(b6_review),
+  &quot;\n&quot;
+)</code></pre>
+<pre><code>## Public transport users selecting Not applicable: 2</code></pre>
+<pre class="r"><code>print(
+  b6_review %&gt;%
+    dplyr::select(ID, all_of(b2), all_of(b6))
+)</code></pre>
+<pre><code>## # A tibble: 2 × 3
+##   ID                   `B2 Main transport mode` B6 During the journey, do you u…¹
+##   &lt;chr&gt;                &lt;chr&gt;                    &lt;chr&gt;                            
+## 1 MCMLutXgXmTrHZhX0FFh Train                    Not applicable (walk / bicycle)  
+## 2 Ijufp2Eq1L5oUfVwsZ2O Bus                      Not applicable (walk / bicycle)  
+## # ℹ abbreviated name: ¹​`B6 During the journey, do you usually get a seat?`</code></pre>
 </div>
 <div id="residence-a6" class="section level2">
 <h2>3. Residence (A6)</h2>
 <p>All respondents are kept (home, boarding place and university
 hostel). The one “Other (please specify)” answer is a relative’s home
 (ඥාති නිවස), so it is merged into <strong>Home</strong>.</p>
-<pre class="r"><code>a6 &lt;- &quot;A6 Where do you stay during the semester?&quot;
+<pre class="r"><code>## 3. Residence (A6)
 
-kable(count(raw, .data[[a6]]), caption = &quot;A6 before merging&quot;)</code></pre>
+a6 &lt;- &quot;A6 Where do you stay during the semester?&quot;
+
+# Check original categories
+kable(
+  count(raw, .data[[a6]]),
+  caption = &quot;A6 before merging&quot;
+)</code></pre>
 <table>
 <caption>A6 before merging</caption>
 <thead>
@@ -413,9 +678,25 @@ kable(count(raw, .data[[a6]]), caption = &quot;A6 before merging&quot;)</code></
 </tr>
 </tbody>
 </table>
-<pre class="r"><code>data &lt;- raw
+<pre class="r"><code># Create working dataset
+data &lt;- raw
 
-kable(count(data, .data[[a6]]), caption = &quot;A6 after merging&quot;)</code></pre>
+# Recode the one Other response:
+# Relative&#39;s home -&gt; Home
+
+data &lt;- data %&gt;%
+  mutate(
+    !!a6 := case_when(
+      .data[[a6]] == &quot;Other (please specify)&quot; ~ &quot;Home&quot;,
+      TRUE ~ as.character(.data[[a6]])
+    )
+  )
+
+# Verify recoding
+kable(
+  count(data, .data[[a6]]),
+  caption = &quot;A6 after merging&quot;
+)</code></pre>
 <table>
 <caption>A6 after merging</caption>
 <thead>
@@ -431,20 +712,20 @@ kable(count(data, .data[[a6]]), caption = &quot;A6 after merging&quot;)</code></
 </tr>
 <tr class="even">
 <td align="left">Home</td>
-<td align="right">103</td>
+<td align="right">104</td>
 </tr>
 <tr class="odd">
-<td align="left">Other (please specify)</td>
-<td align="right">1</td>
-</tr>
-<tr class="even">
 <td align="left">University hostel</td>
 <td align="right">8</td>
 </tr>
 </tbody>
 </table>
-<pre class="r"><code>nrow(data)   # all respondents kept</code></pre>
-<pre><code>## [1] 132</code></pre>
+<pre class="r"><code># Confirm sample size is unchanged
+stopifnot(nrow(data) == nrow(raw))
+
+stopifnot(
+  sum(data[[a6]] == &quot;Home&quot;, na.rm = TRUE) == 104
+)</code></pre>
 </div>
 <div id="remove-unwanted-columns" class="section level2">
 <h2>4. Remove unwanted columns</h2>
@@ -452,7 +733,7 @@ kable(count(data, .data[[a6]]), caption = &quot;A6 after merging&quot;)</code></
 the “A6 other (specify)” text column (no longer needed after the merge).
 The A6 residence question itself is kept.</p>
 <pre class="r"><code>data &lt;- data %&gt;%
-  select(-ID, -Submitted, -Status, -Language, -`Duration (s)`,
+  dplyr::select(-ID, -Submitted, -Status, -Language, -`Duration (s)`,
          -starts_with(&quot;A1 &quot;),
          -starts_with(&quot;index &quot;),
          -`A6 other (specify)`)
@@ -588,7 +869,7 @@ the numbers as “Number stored as text”. B3 is a categorical variable, so
 it is relabelled with clear text labels.</p>
 <pre class="r"><code>b3 &lt;- names(data)[startsWith(names(data), &quot;B3 &quot;)]
 
-data[[b3]] &lt;- recode(as.character(data[[b3]]),
+data[[b3]] &lt;- dplyr::recode(as.character(data[[b3]]),
                      &quot;0&quot;         = &quot;No change&quot;,
                      &quot;1&quot;         = &quot;1 change&quot;,
                      &quot;2&quot;         = &quot;2 changes&quot;,
@@ -937,7 +1218,10 @@ summary(data$stress_score)</code></pre>
 <div id="save-the-cleaned-data" class="section level2">
 <h2>9. Save the cleaned data</h2>
 <pre class="r"><code>write_xlsx(list(&quot;Cleaned data&quot; = data, &quot;Variable key&quot; = variable_key),
-           &quot;commuter-survey-cleaned.xlsx&quot;)</code></pre>
+           here(&quot;data&quot;, &quot;clean&quot;,
+           &quot;commuter-survey-cleaned.xlsx&quot;
+           )
+)</code></pre>
 <p>The cleaned file <strong>commuter-survey-cleaned.xlsx</strong> is
 saved in the same folder as this <code>.Rmd</code> file: 132 respondents
 and 27 variables. It has two sheets: <strong>Cleaned data</strong> and
