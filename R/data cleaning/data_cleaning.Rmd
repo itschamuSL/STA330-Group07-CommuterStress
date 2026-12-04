@@ -384,9 +384,10 @@ raw_score <- -(c1 + c2 + c3) / 3
 
 data$stress_score <- round(raw_score, 2)
 data$stress_level <- case_when(
-  raw_score >  1 ~ "High",
-  raw_score < -1 ~ "Low",
-  TRUE           ~ "Moderate"     # -1 to +1, including exactly -1 and +1
+  is.na(raw_score) ~ NA_character_,   #This preserves the existing cut-offs. It changes only the classification of respondents with incomplete stress scores: they will now remain NA.
+  raw_score > 1    ~ "High",
+  raw_score < -1   ~ "Low",
+  TRUE             ~ "Moderate"
 )
 
 # Check against the worked examples in the guide (A = +2.00 High,
@@ -407,8 +408,111 @@ variable_key <- rbind(
 summary(data$stress_score)
 kable(count(data, stress_level), caption = "Stress level")
 ```
+## 9. Final validation
+```{r}
+## 9. Final validation
 
-## 9. Save the cleaned data
+# 1. Check column names
+stopifnot(
+  !anyNA(names(data)),
+  !any(names(data) == ""),
+  !anyDuplicated(names(data))
+)
+
+# 2. Check sample size
+stopifnot(
+  nrow(data) == nrow(raw),
+  nrow(data) == 132
+)
+
+# 3. Check expected variables
+required_variables <- c(
+  "faculty",
+  "faculty_grouped",
+  "stressed_relaxed",
+  "worried_confident",
+  "hurried_calm",
+  "stress_score",
+  "stress_level"
+)
+
+stopifnot(all(required_variables %in% names(data)))
+
+# 4. Check stress score range
+stopifnot(
+  all(
+    is.na(data$stress_score) |
+      data$stress_score >= -3 & data$stress_score <= 3
+  )
+)
+
+# 5. Check stress-level categories
+print(table(data$stress_level, useNA = "always"))
+
+# 6. Check that missing scores have missing stress levels
+stopifnot(
+  all(
+    is.na(data$stress_score) ==
+      is.na(data$stress_level)
+  )
+)
+
+# 7. Check faculty categories
+print(count(data, faculty, sort = TRUE))
+print(count(data, faculty_grouped, sort = TRUE))
+
+# 8. Check missingness in the three STS items
+score_check <- data.frame(
+  Item = c(
+    "stressed_relaxed",
+    "worried_confident",
+    "hurried_calm"
+  ),
+  Original_missing = c(
+    sum(is.na(data$stressed_relaxed)),
+    sum(is.na(data$worried_confident)),
+    sum(is.na(data$hurried_calm))
+  ),
+  Parsed_missing = c(
+    sum(is.na(c1)),
+    sum(is.na(c2)),
+    sum(is.na(c3))
+  )
+)
+
+print(score_check)
+
+
+
+# Show non-missing responses that were not converted into scores
+cat("Unparsed C1 responses:\n")
+print(unique(
+  data$stressed_relaxed[
+    !is.na(data$stressed_relaxed) & is.na(c1)
+  ]
+))
+
+cat("Unparsed C2 responses:\n")
+print(unique(
+  data$worried_confident[
+    !is.na(data$worried_confident) & is.na(c2)
+  ]
+))
+
+cat("Unparsed C3 responses:\n")
+print(unique(
+  data$hurried_calm[
+    !is.na(data$hurried_calm) & is.na(c3)
+  ]
+))
+
+
+# This is important because a response can be present in the original data but still become NA if score_of() does not recognise its label.
+```
+
+
+
+## 10. Save the cleaned data
 
 ```{r save}
 write_xlsx(list("Cleaned data" = data, "Variable key" = variable_key),
