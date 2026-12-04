@@ -131,22 +131,56 @@ kable(
 ```
 
 ```{r}
-# Identify public transport users who selected Not applicable
+# Identify potentially inconsistent B6 responses
+
+walk_modes <- "Walk or bicycle"
+not_applicable <- "Not applicable (walk / bicycle)"
+
+# Non-walking/cycling respondents who selected Not applicable
 b6_review <- raw %>%
   filter(
-    .data[[b2]] %in% c("Bus", "Train"),
-    .data[[b6]] == "Not applicable (walk / bicycle)"
+    .data[[b2]] != walk_modes,
+    .data[[b6]] == not_applicable
   )
 
 cat(
-  "Public transport users selecting Not applicable:",
+  "Non-walking/cycling respondents selecting Not applicable:",
   nrow(b6_review),
   "\n"
 )
 
+# Walking/cycling respondents who selected another seating response
+b6_walk_review <- raw %>%
+  filter(
+    .data[[b2]] == walk_modes,
+    .data[[b6]] != not_applicable
+  )
+
+cat(
+  "Walking/cycling respondents selecting another seating response:",
+  nrow(b6_walk_review),
+  "\n"
+)
+
+# Display the potentially inconsistent responses with journey context
 print(
   b6_review %>%
-    dplyr::select(ID, all_of(b2), all_of(b6))
+    select(
+      ID,
+      all_of(b2),
+      starts_with("B4 "),
+      starts_with("B5 "),
+      all_of(b6)
+    )
+)
+
+print(
+  b6_walk_review %>%
+    select(
+      ID,
+      all_of(b2),
+      all_of(b6)
+    )
 )
 ```
 

@@ -614,29 +614,86 @@ kable(
 </tr>
 </tbody>
 </table>
-<pre class="r"><code># Identify public transport users who selected Not applicable
+<pre class="r"><code># Identify potentially inconsistent B6 responses
+
+walk_modes &lt;- &quot;Walk or bicycle&quot;
+not_applicable &lt;- &quot;Not applicable (walk / bicycle)&quot;
+
+# Non-walking/cycling respondents who selected Not applicable
 b6_review &lt;- raw %&gt;%
   filter(
-    .data[[b2]] %in% c(&quot;Bus&quot;, &quot;Train&quot;),
-    .data[[b6]] == &quot;Not applicable (walk / bicycle)&quot;
+    .data[[b2]] != walk_modes,
+    .data[[b6]] == not_applicable
   )
 
 cat(
-  &quot;Public transport users selecting Not applicable:&quot;,
+  &quot;Non-walking/cycling respondents selecting Not applicable:&quot;,
   nrow(b6_review),
   &quot;\n&quot;
 )</code></pre>
-<pre><code>## Public transport users selecting Not applicable: 2</code></pre>
-<pre class="r"><code>print(
-  b6_review %&gt;%
-    dplyr::select(ID, all_of(b2), all_of(b6))
+<pre><code>## Non-walking/cycling respondents selecting Not applicable: 20</code></pre>
+<pre class="r"><code># Walking/cycling respondents who selected another seating response
+b6_walk_review &lt;- raw %&gt;%
+  filter(
+    .data[[b2]] == walk_modes,
+    .data[[b6]] != not_applicable
+  )
+
+cat(
+  &quot;Walking/cycling respondents selecting another seating response:&quot;,
+  nrow(b6_walk_review),
+  &quot;\n&quot;
 )</code></pre>
-<pre><code>## # A tibble: 2 × 3
-##   ID                   `B2 Main transport mode` B6 During the journey, do you u…¹
-##   &lt;chr&gt;                &lt;chr&gt;                    &lt;chr&gt;                            
-## 1 MCMLutXgXmTrHZhX0FFh Train                    Not applicable (walk / bicycle)  
-## 2 Ijufp2Eq1L5oUfVwsZ2O Bus                      Not applicable (walk / bicycle)  
-## # ℹ abbreviated name: ¹​`B6 During the journey, do you usually get a seat?`</code></pre>
+<pre><code>## Walking/cycling respondents selecting another seating response: 0</code></pre>
+<pre class="r"><code># Display the potentially inconsistent responses with journey context
+print(
+  b6_review %&gt;%
+    select(
+      ID,
+      all_of(b2),
+      starts_with(&quot;B4 &quot;),
+      starts_with(&quot;B5 &quot;),
+      all_of(b6)
+    )
+)</code></pre>
+<pre><code>## # A tibble: 20 × 5
+##    ID        B2 Main transport mo…¹ B4 How do you get fr…² B5 How do you get fr…³
+##    &lt;chr&gt;     &lt;chr&gt;                  &lt;chr&gt;                  &lt;chr&gt;                 
+##  1 1dZgTPKH… Private vehicle (own,… Dropped by someone     Walk                  
+##  2 1fQs1apv… Private vehicle (own,… None / Direct access … Three-wheeler         
+##  3 kH66Ei41… Three-wheeler / PickM… None / Direct access … None / Direct drop-of…
+##  4 nLWXg81M… Three-wheeler / PickM… None / Direct access … None / Direct drop-of…
+##  5 MCMLutXg… Train                  Bus                    Three-wheeler         
+##  6 Usu1HjKM… Three-wheeler / PickM… Three-wheeler          Three-wheeler         
+##  7 Ijufp2Eq… Bus                    Dropped by someone     Walk                  
+##  8 cTTjIT4U… Private vehicle (own,… None / Direct access … Walk                  
+##  9 7ava5uOP… Private vehicle (own,… Walk                   Walk                  
+## 10 aLjzDwKt… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 11 jsUOWER0… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 12 v29mo9WM… Private vehicle (own,… Dropped by someone     None / Direct drop-of…
+## 13 KVU3rFAc… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 14 Uhnd8H6A… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 15 ci7TnrkX… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 16 JLIDbxnh… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 17 FsATSzKM… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 18 6yU3ZT14… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 19 a4QWKbzp… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## 20 oqEoO2EP… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+## # ℹ abbreviated names: ¹​`B2 Main transport mode`,
+## #   ²​`B4 How do you get from where you stay to your main vehicle?`,
+## #   ³​`B5 How do you get from your main vehicle to the university gate?`
+## # ℹ 1 more variable: `B6 During the journey, do you usually get a seat?` &lt;chr&gt;</code></pre>
+<pre class="r"><code>print(
+  b6_walk_review %&gt;%
+    select(
+      ID,
+      all_of(b2),
+      all_of(b6)
+    )
+)</code></pre>
+<pre><code>## # A tibble: 0 × 3
+## # ℹ 3 variables: ID &lt;chr&gt;, B2 Main transport mode &lt;chr&gt;,
+## #   B6 During the journey, do you usually get a seat? &lt;chr&gt;</code></pre>
 </div>
 <div id="residence-a6" class="section level2">
 <h2>3. Residence (A6)</h2>
