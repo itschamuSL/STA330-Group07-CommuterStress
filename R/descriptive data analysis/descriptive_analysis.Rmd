@@ -94,7 +94,13 @@ lab <- c(
 # ---------------------------------------------------------------
 # Read the cleaned data and shorten long category labels
 # ---------------------------------------------------------------
-data <- read_excel("commuter-survey-cleaned.xlsx", sheet = "Cleaned data")
+data <- read_excel(
+  here::here(
+    "data", "clean",
+    "commuter-survey-cleaned.xlsx"
+  ),
+  sheet = "Cleaned data"
+)
 
 data <- data %>%
   mutate(
