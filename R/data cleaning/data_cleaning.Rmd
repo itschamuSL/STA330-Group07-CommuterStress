@@ -183,6 +183,60 @@ print(
     )
 )
 ```
+```{r}
+## 2.2 Transport mode and journey consistency
+
+# Identify relevant columns
+b2 <- names(raw)[startsWith(names(raw), "B2 ")]
+b4 <- names(raw)[startsWith(names(raw), "B4 ")]
+b5 <- names(raw)[startsWith(names(raw), "B5 ")]
+
+stopifnot(
+  length(b2) == 1,
+  length(b4) == 1,
+  length(b5) == 1
+)
+
+# Examine combinations of main transport mode and access mode
+b2_b4_check <- raw %>%
+  count(
+    .data[[b2]],
+    .data[[b4]],
+    sort = TRUE
+  )
+
+kable(
+  b2_b4_check,
+  caption = "Main transport mode and access mode"
+)
+
+# Examine combinations of main transport mode and egress mode
+b2_b5_check <- raw %>%
+  count(
+    .data[[b2]],
+    .data[[b5]],
+    sort = TRUE
+  )
+
+kable(
+  b2_b5_check,
+  caption = "Main transport mode and egress mode"
+)
+
+# Examine complete journey combinations
+journey_check <- raw %>%
+  count(
+    .data[[b2]],
+    .data[[b4]],
+    .data[[b5]],
+    sort = TRUE
+  )
+
+kable(
+  journey_check,
+  caption = "Complete journey combinations"
+)
+```
 
 
 ## 3. Residence (A6)

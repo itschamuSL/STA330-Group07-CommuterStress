@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-12-04" />
+<meta name="date" content="2026-12-11" />
 
 <title>Commuter Friction Survey – Data Cleaning</title>
 
@@ -354,7 +354,7 @@ display: none;
 Cleaning</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-12-04</h4>
+<h4 class="date">2026-12-11</h4>
 
 </div>
 
@@ -657,32 +657,33 @@ print(
     )
 )</code></pre>
 <pre><code>## # A tibble: 20 × 5
-##    ID        B2 Main transport mo…¹ B4 How do you get fr…² B5 How do you get fr…³
-##    &lt;chr&gt;     &lt;chr&gt;                  &lt;chr&gt;                  &lt;chr&gt;                 
-##  1 1dZgTPKH… Private vehicle (own,… Dropped by someone     Walk                  
-##  2 1fQs1apv… Private vehicle (own,… None / Direct access … Three-wheeler         
-##  3 kH66Ei41… Three-wheeler / PickM… None / Direct access … None / Direct drop-of…
-##  4 nLWXg81M… Three-wheeler / PickM… None / Direct access … None / Direct drop-of…
-##  5 MCMLutXg… Train                  Bus                    Three-wheeler         
-##  6 Usu1HjKM… Three-wheeler / PickM… Three-wheeler          Three-wheeler         
-##  7 Ijufp2Eq… Bus                    Dropped by someone     Walk                  
-##  8 cTTjIT4U… Private vehicle (own,… None / Direct access … Walk                  
-##  9 7ava5uOP… Private vehicle (own,… Walk                   Walk                  
-## 10 aLjzDwKt… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 11 jsUOWER0… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 12 v29mo9WM… Private vehicle (own,… Dropped by someone     None / Direct drop-of…
-## 13 KVU3rFAc… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 14 Uhnd8H6A… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 15 ci7TnrkX… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 16 JLIDbxnh… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 17 FsATSzKM… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 18 6yU3ZT14… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 19 a4QWKbzp… Private vehicle (own,… None / Direct access … None / Direct drop-of…
-## 20 oqEoO2EP… Private vehicle (own,… None / Direct access … None / Direct drop-of…
+##    ID             B2 Main transport mo…¹ B4 How do you get fr…²
+##    &lt;chr&gt;          &lt;chr&gt;                  &lt;chr&gt;                 
+##  1 1dZgTPKH8f1tm… Private vehicle (own,… Dropped by someone    
+##  2 1fQs1apvy1ARg… Private vehicle (own,… None / Direct access …
+##  3 kH66Ei41tJR6X… Three-wheeler / PickM… None / Direct access …
+##  4 nLWXg81M2Q8Fc… Three-wheeler / PickM… None / Direct access …
+##  5 MCMLutXgXmTrH… Train                  Bus                   
+##  6 Usu1HjKMBsWQ6… Three-wheeler / PickM… Three-wheeler         
+##  7 Ijufp2Eq1L5oU… Bus                    Dropped by someone    
+##  8 cTTjIT4U45xtp… Private vehicle (own,… None / Direct access …
+##  9 7ava5uOP5p4VJ… Private vehicle (own,… Walk                  
+## 10 aLjzDwKtXlSQV… Private vehicle (own,… None / Direct access …
+## 11 jsUOWER0qxwfk… Private vehicle (own,… None / Direct access …
+## 12 v29mo9WMBlJ0L… Private vehicle (own,… Dropped by someone    
+## 13 KVU3rFAcMTNoS… Private vehicle (own,… None / Direct access …
+## 14 Uhnd8H6A5bxvy… Private vehicle (own,… None / Direct access …
+## 15 ci7TnrkXKhFXB… Private vehicle (own,… None / Direct access …
+## 16 JLIDbxnhmZ0Qt… Private vehicle (own,… None / Direct access …
+## 17 FsATSzKM6mZLc… Private vehicle (own,… None / Direct access …
+## 18 6yU3ZT14XoOj0… Private vehicle (own,… None / Direct access …
+## 19 a4QWKbzp646xC… Private vehicle (own,… None / Direct access …
+## 20 oqEoO2EPO4H1G… Private vehicle (own,… None / Direct access …
 ## # ℹ abbreviated names: ¹​`B2 Main transport mode`,
-## #   ²​`B4 How do you get from where you stay to your main vehicle?`,
-## #   ³​`B5 How do you get from your main vehicle to the university gate?`
-## # ℹ 1 more variable: `B6 During the journey, do you usually get a seat?` &lt;chr&gt;</code></pre>
+## #   ²​`B4 How do you get from where you stay to your main vehicle?`
+## # ℹ 2 more variables:
+## #   `B5 How do you get from your main vehicle to the university gate?` &lt;chr&gt;,
+## #   `B6 During the journey, do you usually get a seat?` &lt;chr&gt;</code></pre>
 <pre class="r"><code>print(
   b6_walk_review %&gt;%
     select(
@@ -1054,14 +1055,18 @@ variable_key &lt;- rbind(
 
 # Check the resulting column names
 names(data)</code></pre>
-<pre><code>##  [1] &quot;days_per_week&quot;     &quot;faculty&quot;           &quot;study_year&quot;       
-##  [4] &quot;gender&quot;            &quot;residence&quot;         &quot;distance&quot;         
-##  [7] &quot;main_mode&quot;         &quot;vehicle_changes&quot;   &quot;access_mode&quot;      
-## [10] &quot;egress_mode&quot;       &quot;seat&quot;              &quot;late_arrivals&quot;    
-## [13] &quot;trip_time&quot;         &quot;wait_time&quot;         &quot;departure_time&quot;   
-## [16] &quot;travel_budget&quot;     &quot;feel_unsafe&quot;       &quot;stressed_relaxed&quot; 
-## [19] &quot;worried_confident&quot; &quot;hurried_calm&quot;      &quot;stress_these_days&quot;
-## [22] &quot;sleep_quality&quot;     &quot;workload_pressure&quot; &quot;crowding&quot;         
+<pre><code>##  [1] &quot;days_per_week&quot;     &quot;faculty&quot;          
+##  [3] &quot;study_year&quot;        &quot;gender&quot;           
+##  [5] &quot;residence&quot;         &quot;distance&quot;         
+##  [7] &quot;main_mode&quot;         &quot;vehicle_changes&quot;  
+##  [9] &quot;access_mode&quot;       &quot;egress_mode&quot;      
+## [11] &quot;seat&quot;              &quot;late_arrivals&quot;    
+## [13] &quot;trip_time&quot;         &quot;wait_time&quot;        
+## [15] &quot;departure_time&quot;    &quot;travel_budget&quot;    
+## [17] &quot;feel_unsafe&quot;       &quot;stressed_relaxed&quot; 
+## [19] &quot;worried_confident&quot; &quot;hurried_calm&quot;     
+## [21] &quot;stress_these_days&quot; &quot;sleep_quality&quot;    
+## [23] &quot;workload_pressure&quot; &quot;crowding&quot;         
 ## [25] &quot;weather_impact&quot;    &quot;faculty_grouped&quot;</code></pre>
 <pre class="r"><code>kable(variable_key, caption = &quot;Variable key&quot;)</code></pre>
 <table>
