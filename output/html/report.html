@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports (STA 330, Group 07)" />
 
-<meta name="date" content="2026-12-02" />
+<meta name="date" content="2026-12-11" />
 
 <title>Beyond Travel Time: Commuter Friction and Arrival Stress among USJ Undergraduates</title>
 
@@ -1484,7 +1484,7 @@ Arrival Stress among USJ Undergraduates</h1>
 <h3 class="subtitle">Model Report: Ordinal Logistic Regression</h3>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports (STA 330, Group 07)</h4>
-<h4 class="date">2026-12-02</h4>
+<h4 class="date">2026-12-11</h4>
 
 </div>
 
@@ -1609,19 +1609,22 @@ Moderate|High). That assumption is checked directly in Section 3.5.</p>
 sleep quality, workload pressure) could be entered either as a full
 factor (one parameter per category) or as a single numeric trend score
 (one parameter total, assuming a roughly linear effect in the log-odds).
-Rather than assume linearity, each was first fitted as an
-<strong>ordered</strong> factor on its own against
-<code>stress_level</code>, which decomposes the predictor into
-orthogonal polynomial contrasts (linear, quadratic, cubic, …). Where
-only the linear term was significant - which held for every ordinal
-predictor used here, most clearly for waiting time (linear term t =
-4.37; quadratic and cubic not significant) - the numeric trend score was
-used in the final model. This both tests the linearity assumption rather
-than assuming it, and roughly halves the number of parameters spent on
-each predictor, which matters with a 132-case, 15-“Low” sample.</p>
+Each predictor was first examined as an ordered factor against
+<code>stress_level</code>, using orthogonal polynomial contrasts
+(linear, quadratic, cubic, …).</p>
+<p>The trend checks did not provide equally strong evidence of linearity
+for every predictor. In particular, none of the individual polynomial
+terms for distance reached significance. For waiting time, the linear
+term was significant (t = 4.37), while the quadratic and cubic terms
+were not. Distance was nevertheless retained as
+<code>distance_num</code> in the final model because H2 was specified in
+advance and should be tested rather than removed based on preliminary
+significance. The numeric trend scores provide a more parsimonious
+specification, but their interpretation as linear effects should be made
+cautiously where the trend checks provide limited support.</p>
 <p><code>main_mode</code> (nominal, no natural order) and
-<code>seat</code> (includes a structural “not applicable” category for
-walk/bicycle commuters) were kept as unordered factors.</p>
+<code>seat</code> (which includes a structural “not applicable”
+category) were kept as unordered factors.</p>
 <p><strong>Operationalising H4 (“delay”).</strong> Two candidate
 measures were available: <code>wait_time</code> (minutes spent waiting
 for the vehicle) and <code>late_arrivals</code> (how often the student
@@ -1886,8 +1889,82 @@ someone)</td>
 stress category (interpreted the same way at both cut-points, under the
 proportional-odds assumption); below 1 means lower odds.</p>
 </div>
+<div id="overall-and-hypothesis-level-likelihood-ratio-tests" class="section level2">
+<h2>3.3 Overall and hypothesis-level likelihood-ratio tests</h2>
+<p>The overall likelihood-ratio test compares the full ordinal logistic
+regression model against an intercept-only model. It evaluates whether
+the predictors collectively improve model fit.</p>
+<table>
+<caption>Overall likelihood-ratio test</caption>
+<colgroup>
+<col width="46%" />
+<col width="17%" />
+<col width="25%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Comparison</th>
+<th align="right">LR_Statistic</th>
+<th align="right">Degrees_of_Freedom</th>
+<th align="right">P_Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Full model vs intercept-only model</td>
+<td align="right">43.866</td>
+<td align="right">11</td>
+<td align="right">7.7e-06</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Joint hypothesis-level likelihood-ratio tests</caption>
+<thead>
+<tr class="header">
+<th align="left">Hypothesis</th>
+<th align="right">LR_Statistic</th>
+<th align="right">Degrees_of_Freedom</th>
+<th align="right">P_Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">H1: Main transport mode</td>
+<td align="right">8.849</td>
+<td align="right">4</td>
+<td align="right">0.06498</td>
+</tr>
+<tr class="even">
+<td align="left">H2: Travel distance</td>
+<td align="right">2.458</td>
+<td align="right">1</td>
+<td align="right">0.11690</td>
+</tr>
+<tr class="odd">
+<td align="left">H3: Vehicle changes</td>
+<td align="right">0.799</td>
+<td align="right">1</td>
+<td align="right">0.37130</td>
+</tr>
+<tr class="even">
+<td align="left">H4: Waiting time</td>
+<td align="right">1.705</td>
+<td align="right">1</td>
+<td align="right">0.19170</td>
+</tr>
+<tr class="odd">
+<td align="left">H5: Seat availability</td>
+<td align="right">0.543</td>
+<td align="right">2</td>
+<td align="right">0.76210</td>
+</tr>
+</tbody>
+</table>
+</div>
 <div id="hypothesis-by-hypothesis-interpretation" class="section level2">
-<h2>3.3 Hypothesis-by-hypothesis interpretation</h2>
+<h2>3.4 Hypothesis-by-hypothesis interpretation</h2>
 <p><strong>H1 - main transport mode.</strong> Relative to Bus (the
 reference category), Private-vehicle commuters have substantially lower
 odds of higher stress (OR = 0.21, 95% CI [0.03, 1.16], p = .080) - a
@@ -1936,7 +2013,7 @@ as “no detectable association” rather than as evidence of a genuine
 reversal.</p>
 </div>
 <div id="why-so-few-hypotheses-reach-significance" class="section level2">
-<h2>3.4 Why so few hypotheses reach significance</h2>
+<h2>3.5 Why so few hypotheses reach significance</h2>
 <p>None of H1-H5 is individually significant at 5% in this model,
 despite several (main_mode-private-vehicle, distance, wait_time) showing
 odds ratios in the expected direction and of a size that would often be
@@ -1960,7 +2037,7 @@ sizes.</li>
 </ol>
 </div>
 <div id="diagnostics" class="section level2">
-<h2>3.5 Diagnostics</h2>
+<h2>3.6 Diagnostics</h2>
 <p><strong>Multicollinearity.</strong> All VIF values (GVIF^(1/(2*Df)))
 are below 1.5 - no linear-correlation collinearity problem remains once
 the ordinal predictors are entered as numeric trend scores rather than
@@ -2076,7 +2153,7 @@ this statistic, though direct comparison to an R² from linear regression
 is not meaningful.</p>
 </div>
 <div id="robustness-check-late_arrivals-instead-of-wait_time" class="section level2">
-<h2>3.6 Robustness check: <code>late_arrivals</code> instead of
+<h2>3.7 Robustness check: <code>late_arrivals</code> instead of
 <code>wait_time</code></h2>
 <table>
 <caption>Robustness model: log-odds coefficients (late_arrivals in place

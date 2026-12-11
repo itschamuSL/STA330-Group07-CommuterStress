@@ -43,7 +43,10 @@ library(knitr)
 # (see that file for the full derivation and justification of every
 # recoding choice; only the final code is reproduced here)
 # ---------------------------------------------------------------
-data <- read_excel("C:/Users/ASUS/OneDrive/Desktop/STA330-Group07-CommuterStress/data/clean/commuter-survey-cleaned.xlsx", sheet = "Cleaned data")
+data <- read_excel(
+  here::here("data", "clean", "commuter-survey-cleaned.xlsx"),
+  sheet = "Cleaned data"
+)
 
 data$stress_level <- factor(data$stress_level,
                              levels = c("Low", "Moderate", "High"),
@@ -178,20 +181,23 @@ Each ordinal predictor (distance, vehicle changes, waiting time, sleep
 quality, workload pressure) could be entered either as a full factor
 (one parameter per category) or as a single numeric trend score (one
 parameter total, assuming a roughly linear effect in the log-odds).
-Rather than assume linearity, each was first fitted as an **ordered**
-factor on its own against `stress_level`, which decomposes the
-predictor into orthogonal polynomial contrasts (linear, quadratic,
-cubic, ...). Where only the linear term was significant - which held
-for every ordinal predictor used here, most clearly for waiting time
-(linear term t = 4.37; quadratic and cubic not significant) - the
-numeric trend score was used in the final model. This both tests the
-linearity assumption rather than assuming it, and roughly halves the
-number of parameters spent on each predictor, which matters with a
-132-case, 15-"Low" sample.
+Each predictor was first examined as an ordered factor against
+`stress_level`, using orthogonal polynomial contrasts (linear,
+quadratic, cubic, ...).
 
-`main_mode` (nominal, no natural order) and `seat` (includes a
-structural "not applicable" category for walk/bicycle commuters) were
-kept as unordered factors.
+The trend checks did not provide equally strong evidence of linearity
+for every predictor. In particular, none of the individual polynomial
+terms for distance reached significance. For waiting time, the linear
+term was significant (t = 4.37), while the quadratic and cubic terms
+were not. Distance was nevertheless retained as `distance_num` in the
+final model because H2 was specified in advance and should be tested
+rather than removed based on preliminary significance. The numeric
+trend scores provide a more parsimonious specification, but their
+interpretation as linear effects should be made cautiously where the
+trend checks provide limited support.
+
+`main_mode` (nominal, no natural order) and `seat` (which includes a
+structural "not applicable" category) were kept as unordered factors.
 
 **Operationalising H4 ("delay").** Two candidate measures were
 available: `wait_time` (minutes spent waiting for the vehicle) and
@@ -262,7 +268,97 @@ An odds ratio above 1 means higher odds of being in a *higher* stress
 category (interpreted the same way at both cut-points, under the
 proportional-odds assumption); below 1 means lower odds.
 
-## 3.3 Hypothesis-by-hypothesis interpretation
+## 3.3 Overall and hypothesis-level likelihood-ratio tests
+
+The overall likelihood-ratio test compares the full ordinal logistic
+regression model against an intercept-only model. It evaluates whether
+the predictors collectively improve model fit.
+
+```{r likelihood-ratio-tests}
+# Overall likelihood-ratio test
+m_null <- MASS::polr(
+  stress_level ~ 1,
+  data = data,
+  Hess = TRUE
+)
+
+ll_null <- as.numeric(logLik(m_null))
+ll_full <- as.numeric(logLik(m_full))
+
+overall_lr <- 2 * (ll_full - ll_null)
+
+overall_df <- attr(logLik(m_full), "df") -
+              attr(logLik(m_null), "df")
+
+overall_p <- pchisq(
+  overall_lr,
+  df = overall_df,
+  lower.tail = FALSE
+)
+
+overall_test <- data.frame(
+  Comparison = "Full model vs intercept-only model",
+  LR_Statistic = overall_lr,
+  Degrees_of_Freedom = overall_df,
+  P_Value = overall_p
+)
+
+knitr::kable(
+  transform(
+    overall_test,
+    LR_Statistic = round(LR_Statistic, 3),
+    P_Value = signif(P_Value, 4)
+  ),
+  caption = "Overall likelihood-ratio test"
+)
+
+# Reduced models: remove one hypothesis predictor at a time
+m_no_mode <- update(m_full, . ~ . - main_mode)
+m_no_distance <- update(m_full, . ~ . - distance_num)
+m_no_changes <- update(m_full, . ~ . - vehicle_changes_num)
+m_no_wait <- update(m_full, . ~ . - wait_time_num)
+m_no_seat <- update(m_full, . ~ . - seat)
+
+# Function for comparing nested models
+compare_models <- function(reduced_model, full_model, hypothesis) {
+
+  ll_reduced <- as.numeric(logLik(reduced_model))
+  ll_full <- as.numeric(logLik(full_model))
+
+  lr <- 2 * (ll_full - ll_reduced)
+
+  df <- attr(logLik(full_model), "df") -
+        attr(logLik(reduced_model), "df")
+
+  p <- pchisq(lr, df = df, lower.tail = FALSE)
+
+  data.frame(
+    Hypothesis = hypothesis,
+    LR_Statistic = lr,
+    Degrees_of_Freedom = df,
+    P_Value = p
+  )
+}
+
+hypothesis_tests <- rbind(
+  compare_models(m_no_mode, m_full, "H1: Main transport mode"),
+  compare_models(m_no_distance, m_full, "H2: Travel distance"),
+  compare_models(m_no_changes, m_full, "H3: Vehicle changes"),
+  compare_models(m_no_wait, m_full, "H4: Waiting time"),
+  compare_models(m_no_seat, m_full, "H5: Seat availability")
+)
+
+knitr::kable(
+  transform(
+    hypothesis_tests,
+    LR_Statistic = round(LR_Statistic, 3),
+    P_Value = signif(P_Value, 4)
+  ),
+  caption = "Joint hypothesis-level likelihood-ratio tests"
+)
+```
+
+## 3.4 Hypothesis-by-hypothesis interpretation
 
 **H1 - main transport mode.** Relative to Bus (the reference category),
 Private-vehicle commuters have substantially lower odds of higher
@@ -311,7 +407,7 @@ but with a confidence interval comfortably spanning 1, this should be
 read as "no detectable association" rather than as evidence of a
 genuine reversal.
 
-## 3.4 Why so few hypotheses reach significance
+## 3.5 Why so few hypotheses reach significance
 
 None of H1-H5 is individually significant at 5% in this model, despite
 several (main_mode-private-vehicle, distance, wait_time) showing
@@ -333,7 +429,7 @@ this, together rather than any one alone:
    already notes this; it likely understates both H1 and H5's
    individually estimated effect sizes.
 
-## 3.5 Diagnostics
+## 3.6 Diagnostics
 
 **Multicollinearity.** All VIF values (GVIF^(1/(2*Df))) are below 1.5 -
 no linear-correlation collinearity problem remains once the ordinal
@@ -365,7 +461,7 @@ Nagelkerke's = `r round(pr2["Nagelkerke"], 3)`, Cox-Snell's =
 though direct comparison to an R² from linear regression is not
 meaningful.
 
-## 3.6 Robustness check: `late_arrivals` instead of `wait_time`
+## 3.7 Robustness check: `late_arrivals` instead of `wait_time`
 
 ```{r alt-table}
 kable(round(ctable_alt, 4), caption = "Robustness model: log-odds coefficients (late_arrivals in place of wait_time)")
