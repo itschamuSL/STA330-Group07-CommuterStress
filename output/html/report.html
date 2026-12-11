@@ -1601,7 +1601,7 @@ with <code>MASS::polr()</code> was used instead: it models the
 cumulative log-odds of being in a higher stress category as a linear
 function of the predictors, under the assumption that each predictor’s
 effect is constant across the two cut-points (Low|Moderate and
-Moderate|High). That assumption is checked directly in Section 3.5.</p>
+Moderate|High). That assumption is checked directly in Section 3.6.</p>
 </div>
 <div id="predictor-specification" class="section level2">
 <h2>2.3 Predictor specification</h2>
@@ -1634,7 +1634,7 @@ commute, whereas <code>late_arrivals</code> is a downstream consequence
 that depends on how much buffer time a student builds into their
 schedule - someone who pads 20 minutes rarely arrives late even after a
 long wait. <code>late_arrivals</code> was fitted as a secondary model
-(Section 3.6) to check that the substantive conclusions do not depend on
+(Section 3.7) to check that the substantive conclusions do not depend on
 this choice.</p>
 <p>One data issue was corrected before fitting: <code>wait_time</code>’s
 longest category (“Over 30 min”) contained a single respondent and,
@@ -1962,6 +1962,23 @@ the predictors collectively improve model fit.</p>
 </tr>
 </tbody>
 </table>
+<p>The overall test indicates that the full model provides a
+significantly better fit than the intercept-only model (LR = 43.866, df
+= 11, p &lt; .001). Thus, the predictors collectively improve model
+fit.</p>
+<p>However, none of the five commuter-friction predictors makes a
+statistically significant additional contribution at the 5% level when
+the other predictors and both control variables are retained. H1 has the
+smallest p-value (p = .06498), but it does not reach the pre-specified
+significance threshold.</p>
+<p>The overall test should not be interpreted as evidence that all five
+commuter-friction hypotheses are supported. It evaluates the predictors
+collectively, including sleep quality and workload pressure. The joint
+tests assess the contribution of each hypothesis predictor conditional
+on the other variables.</p>
+<p>These tests use asymptotic chi-square reference distributions. Their
+results should be interpreted cautiously because of the small sample and
+sparse outcome-predictor combinations described in Section 2.5.</p>
 </div>
 <div id="hypothesis-by-hypothesis-interpretation" class="section level2">
 <h2>3.4 Hypothesis-by-hypothesis interpretation</h2>
@@ -1989,7 +2006,7 @@ vehicle change is associated with 27% higher odds of higher stress (OR =
 <p><strong>H4 - delay (waiting time).</strong> Each step up in waiting
 time is associated with 52% higher odds of higher stress (OR = 1.52, 95%
 CI [0.81, 2.87], p = .194). <strong>H4 is not supported at the 5%
-level</strong> on this operationalisation; see Section 3.6 for the
+level</strong> on this operationalisation; see Section 3.7 for the
 <code>late_arrivals</code> robustness check.</p>
 <p><strong>H5 - seating.</strong> Relative to usually standing, usually
 getting a seat shows almost no association with stress (OR = 1.14, 95%
@@ -2276,7 +2293,7 @@ significance - <code>main_mode</code> (private vehicle) strengthens to p
 versions (p = .006 here vs. p = .006 in the primary model) and
 <code>late_arrivals_num</code> itself is, as expected from the
 descriptive screening, not significant (p = .155). This pattern is
-consistent with Section 3.4’s explanation: when <code>wait_time</code>
+consistent with Section 3.5’s explanation: when <code>wait_time</code>
 (which shares variance with <code>distance</code> and
 <code>main_mode</code>) is removed, some of its signal is picked up by
 the remaining correlated predictors instead of disappearing. It does not
@@ -2300,7 +2317,7 @@ stress), several with odds ratios of a size that would usually be
 considered practically relevant (private vehicle: OR = 0.21; wait time:
 OR = 1.52 per step) - they simply fall short of statistical significance
 at this sample size, and partly compete with each other for the same
-shared variance (Section 3.4).</p>
+shared variance (Section 3.5).</p>
 <p>This nuances the proposal’s original expected outcome of identifying
 “which travel hassles are linked to stress” at the individual-predictor
 level: with 132 respondents, the honest answer is that the <em>overall
@@ -2335,7 +2352,7 @@ design that cannot establish causal direction (e.g., high-stress
 students might also perceive their commute as more friction-laden,
 rather than friction causing the stress).</li>
 <li><strong>Proportional-odds assumption</strong> is borderline for
-three terms (Section 3.5); the standard model is retained as the
+three terms (Section 3.6); the standard model is retained as the
 primary, reported analysis, with a documented partial-proportional-odds
 alternative available if required.</li>
 </ul>
