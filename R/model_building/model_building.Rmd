@@ -55,7 +55,13 @@ dir.create("tables", showWarnings = FALSE)
 # Keep a copy of commuter-survey-cleaned.xlsx in the same folder as
 # this .Rmd (same convention as data_cleaning.Rmd / descriptive_analysis.Rmd)
 # ---------------------------------------------------------------
-data <- read_excel("C:/Users/ASUS/OneDrive/Desktop/STA330-Group07-CommuterStress/data/clean/commuter-survey-cleaned.xlsx", sheet = "Cleaned data")
+data <- read_excel(
+  here::here(
+    "data", "clean",
+    "commuter-survey-cleaned.xlsx"
+  ),
+  sheet = "Cleaned data"
+)
 cat("n =", nrow(data), "\n")
 ```
 
@@ -294,6 +300,54 @@ warning about the starting values, not about the final optimisation:
 the coefficients and standard errors below are all of plausible
 magnitude (unlike the genuine separation seen pre-merge for `wait_time`
 in Section 2), which is the actual test of whether a fit is trustworthy.
+
+```{r}
+
+# Number of observations in the cleaned dataset
+cat("Cleaned dataset:", nrow(data), "\n")
+
+# Number of observations actually used by the model
+model_data <- model.frame(m_full)
+
+cat("Observations used in model:", nrow(model_data), "\n")
+
+cat("Observations excluded:",
+    nrow(data) - nrow(model_data), "\n")
+
+# Stress-level distribution in the actual modelling sample
+print(
+  table(model_data$stress_level, useNA = "always")
+)
+
+# Check missing values in the original model variables
+model_variables <- c(
+  "stress_level",
+  "main_mode",
+  "distance_num",
+  "vehicle_changes_num",
+  "wait_time_num",
+  "seat",
+  "sleep_quality_num",
+  "workload_pressure_num"
+)
+
+missing_check <- data.frame(
+  Variable = model_variables,
+  Missing = sapply(
+    data[model_variables],
+    function(x) sum(is.na(x))
+  )
+)
+
+print(missing_check)
+
+# Check whether ordinal recoding generated missing values
+print(table(data$distance, is.na(data$distance_num)))
+print(table(data$vehicle_changes, is.na(data$vehicle_changes_num)))
+print(table(data$wait_time, is.na(data$wait_time_num)))
+
+```
+
 
 ## 4.1 Coefficients and p-values
 
