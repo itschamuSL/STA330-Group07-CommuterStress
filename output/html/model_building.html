@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-12-01" />
+<meta name="date" content="2026-12-11" />
 
 <title>Commuter Friction Survey – Model Building (Ordinal Logistic Regression)</title>
 
@@ -1483,7 +1483,7 @@ border-radius: 0px;
 (Ordinal Logistic Regression)</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-12-01</h4>
+<h4 class="date">2026-12-11</h4>
 
 </div>
 
@@ -1977,25 +1977,38 @@ mode.</p>
 in the STS guide. This is the <strong>confirmatory</strong> model and is
 reported in full regardless of which terms are significant - the point
 of this analysis is to test H1-H5, not to optimise AIC.</p>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
+## occurred</code></pre>
 <pre><code>## Call:
 ## polr(formula = stress_level ~ main_mode + distance_num + vehicle_changes_num + 
 ##     wait_time_num + seat + sleep_quality_num + workload_pressure_num, 
 ##     data = data, Hess = TRUE)
 ## 
 ## Coefficients:
-##                                                         Value Std. Error
-## main_modePrivate vehicle (own, or dropped by someone) -1.5819     0.9022
-## main_modeThree-wheeler / PickMe / Uber                -0.9060     0.9543
-## main_modeTrain                                         0.3359     0.9278
-## main_modeWalk or bicycle                               0.3438     1.1910
-## distance_num                                           0.4137     0.2665
-## vehicle_changes_num                                    0.2384     0.2674
-## wait_time_num                                          0.4167     0.3207
-## seatUsually get a seat                                 0.1321     0.5141
-## seatNot applicable (walk / bicycle)                   -0.3587     0.8852
-## sleep_quality_num                                     -0.6264     0.2273
-## workload_pressure_num                                 -0.3320     0.2440
+##                                                         Value
+## main_modePrivate vehicle (own, or dropped by someone) -1.5819
+## main_modeThree-wheeler / PickMe / Uber                -0.9060
+## main_modeTrain                                         0.3359
+## main_modeWalk or bicycle                               0.3438
+## distance_num                                           0.4137
+## vehicle_changes_num                                    0.2384
+## wait_time_num                                          0.4167
+## seatUsually get a seat                                 0.1321
+## seatNot applicable (walk / bicycle)                   -0.3587
+## sleep_quality_num                                     -0.6264
+## workload_pressure_num                                 -0.3320
+##                                                       Std. Error
+## main_modePrivate vehicle (own, or dropped by someone)     0.9022
+## main_modeThree-wheeler / PickMe / Uber                    0.9543
+## main_modeTrain                                            0.9278
+## main_modeWalk or bicycle                                  1.1910
+## distance_num                                              0.2665
+## vehicle_changes_num                                       0.2674
+## wait_time_num                                             0.3207
+## seatUsually get a seat                                    0.5141
+## seatNot applicable (walk / bicycle)                       0.8852
+## sleep_quality_num                                         0.2273
+## workload_pressure_num                                     0.2440
 ##                                                       t value
 ## main_modePrivate vehicle (own, or dropped by someone) -1.7533
 ## main_modeThree-wheeler / PickMe / Uber                -0.9494
@@ -2026,6 +2039,41 @@ values, not about the final optimisation: the coefficients and standard
 errors below are all of plausible magnitude (unlike the genuine
 separation seen pre-merge for <code>wait_time</code> in Section 2),
 which is the actual test of whether a fit is trustworthy.</p>
+<pre><code>## Cleaned dataset: 132</code></pre>
+<pre><code>## Observations used in model: 132</code></pre>
+<pre><code>## Observations excluded: 0</code></pre>
+<pre><code>## 
+##      Low Moderate     High     &lt;NA&gt; 
+##       15       85       32        0</code></pre>
+<pre><code>##                                    Variable Missing
+## stress_level                   stress_level       0
+## main_mode                         main_mode       0
+## distance_num                   distance_num       0
+## vehicle_changes_num     vehicle_changes_num       0
+## wait_time_num                 wait_time_num       0
+## seat                                   seat       0
+## sleep_quality_num         sleep_quality_num       0
+## workload_pressure_num workload_pressure_num       0</code></pre>
+<pre><code>##                 
+##                  FALSE
+##   15–29 km          44
+##   30–49 km          12
+##   5–14 km           39
+##   50 km or more      1
+##   Less than 5 km    36</code></pre>
+<pre><code>##                    
+##                     FALSE
+##   1 change             35
+##   2 changes            26
+##   3 or more changes     9
+##   No change            62</code></pre>
+<pre><code>##               
+##                FALSE
+##   15–30 min       15
+##   5–15 min        48
+##   I don&#39;t wait    43
+##   Over 30 min      1
+##   Under 5 min     25</code></pre>
 <div id="coefficients-and-p-values" class="section level2">
 <h2>4.1 Coefficients and p-values</h2>
 <table>
@@ -2294,11 +2342,20 @@ collinearity problem remains once the predictors are entered this way
 variables).</p>
 </div>
 </div>
+<div id="overall-likelihood-ratio-test" class="section level1">
+<h1>4.4 Overall likelihood-ratio test</h1>
+<pre><code>##                      Model LR_Statistic Degrees_of_Freedom
+## 1 Full model vs Null model     43.86644                 11
+##        P_Value
+## 1 7.668583e-06</code></pre>
+<pre><code>## The full model significantly improves model fit.</code></pre>
+</div>
 <div id="proportional-odds-assumption-brant-test" class="section level1">
 <h1>5. Proportional-odds assumption (Brant test)</h1>
 <p>Tests whether each predictor’s effect is the same across both
 cut-points (Low|Moderate vs. Moderate|High).</p>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
+## occurred</code></pre>
 <pre><code>## -------------------------------------------------------------------------------------------- 
 ## Test for                         X2  df  probability 
 ## -------------------------------------------------------------------------------------------- 
@@ -2317,8 +2374,8 @@ cut-points (Low|Moderate vs. Moderate|High).</p>
 ## -------------------------------------------------------------------------------------------- 
 ## 
 ## H0: Parallel Regression Assumption holds</code></pre>
-<pre><code>## Warning in brant(m_full): 22 combinations in table(dv,ivs) do not occur.
-## Because of that, the test results might be invalid.</code></pre>
+<pre><code>## Warning in brant(m_full): 22 combinations in table(dv,ivs) do
+## not occur. Because of that, the test results might be invalid.</code></pre>
 <p><code>brant()</code>’s own warning (“N combinations in table(dv, ivs)
 do not occur”) is the same sparse-Low-cell issue from Section 0 feeding
 into this test - so a borderline omnibus p-value should be read as
@@ -2341,7 +2398,7 @@ library(VGAM)
 m_partial &lt;- vglm(
   stress_level ~ main_mode + distance_num + vehicle_changes_num +
     wait_time_num + seat + sleep_quality_num + workload_pressure_num,
-  family = cumulative(parallel = FALSE ~ distance_num + wait_time_num),
+  family = cumulative(parallel = sFALSE ~ distance_num + wait_time_num),
   data = data
 )
 summary(m_partial)</code></pre>
@@ -2357,25 +2414,38 @@ anova(m_reduced, m_full)   # LR test: reduced vs. full</code></pre>
 <div id="robustness-check-late_arrivals-instead-of-wait_time" class="section level1">
 <h1>7. Robustness check: <code>late_arrivals</code> instead of
 <code>wait_time</code></h1>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
+## occurred</code></pre>
 <pre><code>## Call:
 ## polr(formula = stress_level ~ main_mode + distance_num + vehicle_changes_num + 
 ##     late_arrivals_num + seat + sleep_quality_num + workload_pressure_num, 
 ##     data = data, Hess = TRUE)
 ## 
 ## Coefficients:
-##                                                         Value Std. Error
-## main_modePrivate vehicle (own, or dropped by someone) -2.2370     0.8062
-## main_modeThree-wheeler / PickMe / Uber                -0.7533     0.9796
-## main_modeTrain                                         0.2515     0.9145
-## main_modeWalk or bicycle                              -0.3388     1.1071
-## distance_num                                           0.5259     0.2703
-## vehicle_changes_num                                    0.2463     0.2681
-## late_arrivals_num                                      0.3312     0.2328
-## seatUsually get a seat                                 0.1948     0.5148
-## seatNot applicable (walk / bicycle)                   -0.2943     0.8815
-## sleep_quality_num                                     -0.6219     0.2280
-## workload_pressure_num                                 -0.3023     0.2390
+##                                                         Value
+## main_modePrivate vehicle (own, or dropped by someone) -2.2370
+## main_modeThree-wheeler / PickMe / Uber                -0.7533
+## main_modeTrain                                         0.2515
+## main_modeWalk or bicycle                              -0.3388
+## distance_num                                           0.5259
+## vehicle_changes_num                                    0.2463
+## late_arrivals_num                                      0.3312
+## seatUsually get a seat                                 0.1948
+## seatNot applicable (walk / bicycle)                   -0.2943
+## sleep_quality_num                                     -0.6219
+## workload_pressure_num                                 -0.3023
+##                                                       Std. Error
+## main_modePrivate vehicle (own, or dropped by someone)     0.8062
+## main_modeThree-wheeler / PickMe / Uber                    0.9796
+## main_modeTrain                                            0.9145
+## main_modeWalk or bicycle                                  1.1071
+## distance_num                                              0.2703
+## vehicle_changes_num                                       0.2681
+## late_arrivals_num                                         0.2328
+## seatUsually get a seat                                    0.5148
+## seatNot applicable (walk / bicycle)                       0.8815
+## sleep_quality_num                                         0.2280
+## workload_pressure_num                                     0.2390
 ##                                                       t value
 ## main_modePrivate vehicle (own, or dropped by someone) -2.7749
 ## main_modeThree-wheeler / PickMe / Uber                -0.7690

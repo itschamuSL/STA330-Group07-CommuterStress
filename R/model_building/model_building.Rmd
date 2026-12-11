@@ -376,6 +376,54 @@ collinearity problem remains once the predictors are entered this way
 (numeric trend scores rather than full factors for the ordinal
 variables).
 
+# 4.4 Overall likelihood-ratio test
+
+```{r}
+# Fit the intercept-only ordinal logistic regression
+m_null <- MASS::polr(
+  stress_level ~ 1,
+  data = data,
+  Hess = TRUE
+)
+
+# Extract log-likelihoods
+ll_null <- as.numeric(logLik(m_null))
+ll_full <- as.numeric(logLik(m_full))
+
+# Calculate likelihood-ratio statistic
+lr_stat <- 2 * (ll_full - ll_null)
+
+# Calculate difference in model degrees of freedom
+df_diff <- attr(logLik(m_full), "df") -
+           attr(logLik(m_null), "df")
+
+# Calculate p-value
+lr_pvalue <- pchisq(
+  lr_stat,
+  df = df_diff,
+  lower.tail = FALSE
+)
+
+# Display results
+overall_test <- data.frame(
+  Model = "Full model vs Null model",
+  LR_Statistic = lr_stat,
+  Degrees_of_Freedom = df_diff,
+  P_Value = lr_pvalue
+)
+
+print(overall_test)
+
+# Interpretation
+if (lr_pvalue < 0.05) {
+  cat("The full model significantly improves model fit.\n")
+} else {
+  cat("The full model does not significantly improve model fit.\n")
+}
+
+```
+
+
 # 5. Proportional-odds assumption (Brant test)
 
 Tests whether each predictor's effect is the same across both
