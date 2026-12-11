@@ -422,6 +422,67 @@ if (lr_pvalue < 0.05) {
 }
 
 ```
+# 4.5 Hypothesis-level likelihood-ratio tests
+
+```{r}
+
+# Each reduced model removes one hypothesis predictor.
+# All other predictors and both control variables are retained.
+
+# H1: Main transport mode
+m_no_mode <- update(m_full, . ~ . - main_mode)
+
+# H2: Travel distance
+m_no_distance <- update(m_full, . ~ . - distance_num)
+
+# H3: Number of vehicle changes
+m_no_changes <- update(m_full, . ~ . - vehicle_changes_num)
+
+# H4: Waiting time
+m_no_wait <- update(m_full, . ~ . - wait_time_num)
+
+# H5: Seat availability
+m_no_seat <- update(m_full, . ~ . - seat)
+
+
+# Function to calculate the likelihood-ratio test
+compare_models <- function(reduced_model, full_model, hypothesis) {
+
+  ll_reduced <- as.numeric(logLik(reduced_model))
+  ll_full <- as.numeric(logLik(full_model))
+
+  lr <- 2 * (ll_full - ll_reduced)
+
+  df <- attr(logLik(full_model), "df") -
+        attr(logLik(reduced_model), "df")
+
+  p <- pchisq(lr, df = df, lower.tail = FALSE)
+
+  data.frame(
+    Hypothesis = hypothesis,
+    LR_Statistic = lr,
+    Degrees_of_Freedom = df,
+    P_Value = p
+  )
+}
+
+
+# Run all five hypothesis tests
+hypothesis_tests <- rbind(
+  compare_models(m_no_mode, m_full, "H1: Main transport mode"),
+  compare_models(m_no_distance, m_full, "H2: Travel distance"),
+  compare_models(m_no_changes, m_full, "H3: Vehicle changes"),
+  compare_models(m_no_wait, m_full, "H4: Waiting time"),
+  compare_models(m_no_seat, m_full, "H5: Seat availability")
+)
+
+# Display results
+hypothesis_tests$P_Value <-
+  signif(hypothesis_tests$P_Value, 4)
+
+print(hypothesis_tests)
+
+```
 
 
 # 5. Proportional-odds assumption (Brant test)
