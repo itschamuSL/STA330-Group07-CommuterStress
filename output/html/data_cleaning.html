@@ -696,6 +696,441 @@ print(
 ## # ℹ 3 variables: ID &lt;chr&gt;, B2 Main transport mode &lt;chr&gt;,
 ## #   B6 During the journey, do you usually get a seat? &lt;chr&gt;</code></pre>
 </div>
+<div id="transport-mode-and-journey-consistency" class="section level2">
+<h2>2.2 Transport mode and journey consistency</h2>
+<pre class="r"><code># Identify relevant columns
+b2 &lt;- names(raw)[startsWith(names(raw), &quot;B2 &quot;)]
+b4 &lt;- names(raw)[startsWith(names(raw), &quot;B4 &quot;)]
+b5 &lt;- names(raw)[startsWith(names(raw), &quot;B5 &quot;)]
+
+stopifnot(
+  length(b2) == 1,
+  length(b4) == 1,
+  length(b5) == 1
+)
+
+# Examine combinations of main transport mode and access mode
+b2_b4_check &lt;- raw %&gt;%
+  count(
+    .data[[b2]],
+    .data[[b4]],
+    sort = TRUE
+  )
+
+kable(
+  b2_b4_check,
+  caption = &quot;Main transport mode and access mode&quot;
+)</code></pre>
+<table>
+<caption>Main transport mode and access mode</caption>
+<colgroup>
+<col width="37%" />
+<col width="60%" />
+<col width="2%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="left">B4 How do you get from where you stay to your main
+vehicle?</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="right">52</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="right">20</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="right">18</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Dropped by someone</td>
+<td align="right">9</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Walk</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Bus</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Dropped by someone</td>
+<td align="right">3</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Three-wheeler</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Bus</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Dropped by someone</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Walk</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Examine combinations of main transport mode and egress mode
+b2_b5_check &lt;- raw %&gt;%
+  count(
+    .data[[b2]],
+    .data[[b5]],
+    sort = TRUE
+  )
+
+kable(
+  b2_b5_check,
+  caption = &quot;Main transport mode and egress mode&quot;
+)</code></pre>
+<table>
+<caption>Main transport mode and egress mode</caption>
+<colgroup>
+<col width="34%" />
+<col width="62%" />
+<col width="2%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="left">B5 How do you get from your main vehicle to the
+university gate?</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="right">52</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">19</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">18</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="right">17</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Walk</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Three-wheeler</td>
+<td align="right">3</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Walk</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Bus</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Walk</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Examine complete journey combinations
+journey_check &lt;- raw %&gt;%
+  count(
+    .data[[b2]],
+    .data[[b4]],
+    .data[[b5]],
+    sort = TRUE
+  )
+
+kable(
+  journey_check,
+  caption = &quot;Complete journey combinations&quot;
+)</code></pre>
+<table>
+<caption>Complete journey combinations</caption>
+<colgroup>
+<col width="22%" />
+<col width="35%" />
+<col width="40%" />
+<col width="1%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">B2 Main transport mode</th>
+<th align="left">B4 How do you get from where you stay to your main
+vehicle?</th>
+<th align="left">B5 How do you get from your main vehicle to the
+university gate?</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="left">Walk</td>
+<td align="right">39</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">18</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">18</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="left">Three-wheeler</td>
+<td align="right">10</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Dropped by someone</td>
+<td align="left">Walk</td>
+<td align="right">6</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="left">Three-wheeler</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Walk</td>
+<td align="left">Walk</td>
+<td align="right">4</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="right">3</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Dropped by someone</td>
+<td align="left">Three-wheeler</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="left">Walk</td>
+<td align="right">3</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Dropped by someone</td>
+<td align="left">Walk</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="left">Bus</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="left">Bus</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">Dropped by someone</td>
+<td align="left">None / Direct drop-off (My main transport drops me
+right at the university gate)</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="left">None / Direct access (I step straight onto my main
+transport from home)</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Three-wheeler</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Three-wheeler</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="left">Walk</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Bus</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Bus</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Dropped by someone</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Dropped by someone</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Train</td>
+<td align="left">Walk</td>
+<td align="left">Three-wheeler</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="left">Walk</td>
+<td align="left">Walk</td>
+<td align="right">1</td>
+</tr>
+</tbody>
+</table>
+</div>
 <div id="residence-a6" class="section level2">
 <h2>3. Residence (A6)</h2>
 <p>All respondents are kept (home, boarding place and university

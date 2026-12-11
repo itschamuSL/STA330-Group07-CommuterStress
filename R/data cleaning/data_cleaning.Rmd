@@ -183,8 +183,9 @@ print(
     )
 )
 ```
-```{r}
 ## 2.2 Transport mode and journey consistency
+
+```{r}
 
 # Identify relevant columns
 b2 <- names(raw)[startsWith(names(raw), "B2 ")]
