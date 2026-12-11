@@ -484,6 +484,51 @@ print(hypothesis_tests)
 
 ```
 
+```{r}
+
+# ---------------------------------------------------------------
+# Diagnostic check for reduced ordinal models
+# ---------------------------------------------------------------
+
+reduced_models <- list(
+  "No main mode" = m_no_mode,
+  "No distance" = m_no_distance,
+  "No vehicle changes" = m_no_changes,
+  "No waiting time" = m_no_wait,
+  "No seat" = m_no_seat
+)
+
+model_diagnostics <- do.call(
+  rbind,
+  lapply(names(reduced_models), function(model_name) {
+
+    model <- reduced_models[[model_name]]
+
+    model_se <- sqrt(diag(vcov(model)))
+
+    hessian_eigenvalues <- eigen(
+      model$Hessian,
+      symmetric = TRUE,
+      only.values = TRUE
+    )$values
+
+    data.frame(
+      Model = model_name,
+      Log_Likelihood = as.numeric(logLik(model)),
+      All_Coefficients_Finite =
+        all(is.finite(coef(model))),
+      All_SE_Finite =
+        all(is.finite(model_se)),
+      Minimum_Hessian_Eigenvalue =
+        min(hessian_eigenvalues)
+    )
+  })
+)
+
+print(model_diagnostics)
+
+```
+
 
 # 5. Proportional-odds assumption (Brant test)
 
