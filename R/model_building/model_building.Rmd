@@ -724,6 +724,23 @@ check_trend("sleep_quality_f", data)
 check_trend("workload_pressure_f", data)
 ```
 
+
+Ordinal predictors are initially represented as categorical factors so
+that their category ordering is preserved without automatically
+assuming equal distances between categories.
+
+The existing numeric trend scores are retained as candidate
+simplifications. Their suitability is assessed later in Stage 4.2
+using likelihood-ratio comparisons between numeric trend models and
+categorical-factor models fitted to identical observations.
+
+The comparison evaluates whether the more flexible categorical
+specification provides a statistically detectable improvement in fit.
+A non-significant result is not proof that the numeric trend is
+perfectly linear; interpretation must also consider category
+frequencies, score definitions and model stability.
+
+
 # 3. Multicollinearity among the final candidate predictors
 
 ```{r collinearity}
@@ -1078,6 +1095,262 @@ p_vals <- pnorm(abs(ctable[, "t value"]), lower.tail = FALSE) * 2
 ctable <- cbind(ctable, "p value" = p_vals)
 kable(round(ctable, 4), caption = "m_full: coefficients (log-odds scale)")
 ```
+```{r}
+
+# Stage 4.2 - Compare ordinal-factor and numeric-trend specifications
+
+# Compare the existing numeric trend score against its
+# corresponding categorical ordinal-factor specification.
+#
+# All models for a predictor use exactly the same observations.
+# The categorical-factor model is the more flexible model.
+# The numeric trend model is nested within it when the score
+# follows the ordered category ranks.
+
+ordinal_trend_pairs <- data.frame(
+  Predictor = c(
+    "Distance",
+    "Vehicle changes",
+    "Waiting time",
+    "Sleep quality",
+    "Workload pressure"
+  ),
+  Factor_Variable = c(
+    "distance_f",
+    "vehicle_changes_f",
+    "wait_time_f",
+    "sleep_quality_f",
+    "workload_pressure_f"
+  ),
+  Trend_Variable = c(
+    "distance_num",
+    "vehicle_changes_num",
+    "wait_time_num",
+    "sleep_quality_num",
+    "workload_pressure_num"
+  ),
+  stringsAsFactors = FALSE
+)
+
+
+# Function to compare the two specifications for one predictor.
+
+compare_ordinal_trend <- function(
+  predictor,
+  factor_variable,
+  trend_variable,
+  dat
+) {
+
+  # Keep identical complete observations for both specifications.
+  comparison_data <- dat[
+    complete.cases(
+      dat[, c(
+        "stress_level",
+        factor_variable,
+        trend_variable
+      )]
+    ),
+    ,
+    drop = FALSE
+  ]
+
+  # Preserve the original category ranks when checking the
+  # existing numeric score, before dropping unused factor levels.
+  category_rank <- as.numeric(
+    comparison_data[[factor_variable]]
+  )
+
+  trend_score <- comparison_data[[trend_variable]]
+
+  # Confirm that the existing score is an affine transformation
+  # of the ordered category ranks.
+  score_matches_rank <- (
+    isTRUE(all.equal(
+      as.numeric(trend_score),
+      as.numeric(category_rank)
+    )) ||
+    isTRUE(all.equal(
+      as.numeric(trend_score),
+      as.numeric(category_rank - 1)
+    ))
+  )
+
+  if (!score_matches_rank) {
+    stop(
+      "The numeric score does not match the ordered category ranks for ",
+      predictor,
+      ". Review the score coding before comparing models."
+    )
+  }
+
+  # Create a consistent modelling dataset.
+  model_data <- data.frame(
+    stress_level = comparison_data$stress_level,
+    ordinal_factor = droplevels(
+      comparison_data[[factor_variable]]
+    ),
+    trend_score = as.numeric(trend_score)
+  )
+
+  n_used <- nrow(model_data)
+  n_categories <- nlevels(model_data$ordinal_factor)
+
+  if (
+    n_used == 0 ||
+    n_categories < 2 ||
+    length(unique(model_data$stress_level)) < 2
+  ) {
+    stop(
+      "Insufficient observations or variation for ",
+      predictor,
+      "."
+    )
+  }
+
+  # Fit the three nested models on the same observations.
+  model_null <- MASS::polr(
+    stress_level ~ 1,
+    data = model_data,
+    Hess = TRUE,
+    method = "logistic"
+  )
+
+  model_trend <- MASS::polr(
+    stress_level ~ trend_score,
+    data = model_data,
+    Hess = TRUE,
+    method = "logistic"
+  )
+
+  model_factor <- MASS::polr(
+    stress_level ~ ordinal_factor,
+    data = model_data,
+    Hess = TRUE,
+    method = "logistic"
+  )
+
+  # Calculate a likelihood-ratio comparison.
+  calculate_lr <- function(reduced_model, full_model) {
+
+    ll_reduced <- as.numeric(logLik(reduced_model))
+    ll_full <- as.numeric(logLik(full_model))
+
+    df_difference <- (
+      attr(logLik(full_model), "df") -
+        attr(logLik(reduced_model), "df")
+    )
+
+    lr_statistic <- 2 * (ll_full - ll_reduced)
+
+    if (
+      !is.finite(lr_statistic) ||
+      !is.finite(df_difference) ||
+      df_difference <= 0
+    ) {
+      stop(
+        "Invalid likelihood-ratio comparison for ",
+        predictor,
+        "."
+      )
+    }
+
+    # Allow for negligible negative values caused by rounding.
+    if (lr_statistic < 0 && lr_statistic > -1e-7) {
+      lr_statistic <- 0
+    }
+
+    if (lr_statistic < 0) {
+      stop(
+        "Negative likelihood-ratio statistic for ",
+        predictor,
+        ". Check model fitting."
+      )
+    }
+
+    data.frame(
+      LR_Statistic = lr_statistic,
+      Degrees_of_Freedom = df_difference,
+      P_Value = pchisq(
+        lr_statistic,
+        df = df_difference,
+        lower.tail = FALSE
+      )
+    )
+  }
+
+  # Test whether the numeric trend improves on the null model.
+  trend_vs_null <- calculate_lr(
+    model_null,
+    model_trend
+  )
+
+  # Test whether the categorical factor improves on the trend.
+  factor_vs_trend <- calculate_lr(
+    model_trend,
+    model_factor
+  )
+
+  data.frame(
+    Predictor = predictor,
+    N = n_used,
+    Factor_Categories = n_categories,
+
+    Trend_vs_Null_LR = trend_vs_null$LR_Statistic,
+    Trend_vs_Null_df = trend_vs_null$Degrees_of_Freedom,
+    Trend_vs_Null_p = trend_vs_null$P_Value,
+
+    Factor_vs_Trend_LR = factor_vs_trend$LR_Statistic,
+    Factor_vs_Trend_df = factor_vs_trend$Degrees_of_Freedom,
+    Factor_vs_Trend_p = factor_vs_trend$P_Value,
+
+    stringsAsFactors = FALSE
+  )
+}
+
+
+# Run the comparisons for all five existing numeric trend scores.
+
+ordinal_trend_results <- do.call(
+  rbind,
+  lapply(
+    seq_len(nrow(ordinal_trend_pairs)),
+    function(i) {
+
+      compare_ordinal_trend(
+        predictor = ordinal_trend_pairs$Predictor[i],
+        factor_variable = ordinal_trend_pairs$Factor_Variable[i],
+        trend_variable = ordinal_trend_pairs$Trend_Variable[i],
+        dat = data
+      )
+    }
+  )
+)
+
+
+# Display the comparison results.
+
+ordinal_trend_results$Trend_vs_Null_p <- signif(
+  ordinal_trend_results$Trend_vs_Null_p,
+  4
+)
+
+ordinal_trend_results$Factor_vs_Trend_p <- signif(
+  ordinal_trend_results$Factor_vs_Trend_p,
+  4
+)
+
+knitr::kable(
+  ordinal_trend_results,
+  digits = 3,
+  caption = paste(
+    "Likelihood-ratio comparisons of ordinal-factor",
+    "and numeric-trend specifications"
+  )
+)
+
+```
+
 
 ## 4.2 Odds ratios and 95% confidence intervals
 
