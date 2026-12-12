@@ -2734,14 +2734,324 @@ Walk-bicycle, almost never for Bus/Train.</p>
 essentially among bus/train riders” rather than as fully independent of
 mode.</p>
 </div>
+<div id="stage-4---ordinal-predictor-assessment" class="section level1">
+<h1>3. Stage 4 - Ordinal predictor assessment</h1>
+<pre><code>## 
+## ----------------------------------
+## Predictor: distance 
+## Sample size: 132 
+## ----------------------------------
+## 
+##       15–29 km       30–49 km        5–14 km  50 km or more 
+##             44             12             39              1 
+## Less than 5 km 
+##             36 
+##                 Stress
+## Predictor        Low Moderate High
+##   15–29 km         2       27   15
+##   30–49 km         0        7    5
+##   5–14 km          5       26    8
+##   50 km or more    0        1    0
+##   Less than 5 km   8       24    4
+##                 Stress
+## Predictor          Low Moderate  High
+##   15–29 km         4.5     61.4  34.1
+##   30–49 km         0.0     58.3  41.7
+##   5–14 km         12.8     66.7  20.5
+##   50 km or more    0.0    100.0   0.0
+##   Less than 5 km  22.2     66.7  11.1
+## 
+## ----------------------------------
+## Predictor: trip_time 
+## Sample size: 132 
+## ----------------------------------
+## 
+## 1 to 1½ hours 1½ to 2 hours     30–59 min  Over 2 hours 
+##            24            23            35             6 
+##  Under 30 min 
+##            44 
+##                Stress
+## Predictor       Low Moderate High
+##   1 to 1½ hours   0       18    6
+##   1½ to 2 hours   0        9   14
+##   30–59 min       2       26    7
+##   Over 2 hours    0        4    2
+##   Under 30 min   13       28    3
+##                Stress
+## Predictor        Low Moderate High
+##   1 to 1½ hours  0.0     75.0 25.0
+##   1½ to 2 hours  0.0     39.1 60.9
+##   30–59 min      5.7     74.3 20.0
+##   Over 2 hours   0.0     66.7 33.3
+##   Under 30 min  29.5     63.6  6.8
+## 
+## ----------------------------------
+## Predictor: wait_time 
+## Sample size: 132 
+## ----------------------------------
+## 
+##    15–30 min     5–15 min I don&#39;t wait  Over 30 min  Under 5 min 
+##           15           48           43            1           25 
+##               Stress
+## Predictor      Low Moderate High
+##   15–30 min      0        7    8
+##   5–15 min       3       29   16
+##   I don&#39;t wait   9       31    3
+##   Over 30 min    0        0    1
+##   Under 5 min    3       18    4
+##               Stress
+## Predictor        Low Moderate  High
+##   15–30 min      0.0     46.7  53.3
+##   5–15 min       6.2     60.4  33.3
+##   I don&#39;t wait  20.9     72.1   7.0
+##   Over 30 min    0.0      0.0 100.0
+##   Under 5 min   12.0     72.0  16.0
+## 
+## ----------------------------------
+## Predictor: vehicle_changes 
+## Sample size: 132 
+## ----------------------------------
+## 
+##          1 change         2 changes 3 or more changes 
+##                35                26                 9 
+##         No change 
+##                62 
+##                    Stress
+## Predictor           Low Moderate High
+##   1 change            4       24    7
+##   2 changes           0       14   12
+##   3 or more changes   0        4    5
+##   No change          11       43    8
+##                    Stress
+## Predictor            Low Moderate High
+##   1 change          11.4     68.6 20.0
+##   2 changes          0.0     53.8 46.2
+##   3 or more changes  0.0     44.4 55.6
+##   No change         17.7     69.4 12.9
+## 
+## ----------------------------------
+## Predictor: late_arrivals 
+## Sample size: 132 
+## ----------------------------------
+## 
+## 0 days per week (Never)          1 day per week 
+##                      47                      45 
+##       2–3 days per week        4+ days per week 
+##                      37                       3 
+##                          Stress
+## Predictor                 Low Moderate High
+##   0 days per week (Never)   7       31    9
+##   1 day per week            5       30   10
+##   2–3 days per week         3       21   13
+##   4+ days per week          0        3    0
+##                          Stress
+## Predictor                   Low Moderate  High
+##   0 days per week (Never)  14.9     66.0  19.1
+##   1 day per week           11.1     66.7  22.2
+##   2–3 days per week         8.1     56.8  35.1
+##   4+ days per week          0.0    100.0   0.0
+## 
+## ----------------------------------
+## Predictor: travel_budget 
+## Sample size: 132 
+## ----------------------------------
+## 
+##                 10% to 25%                 26% to 50% 
+##                         36                         30 
+##              Less than 10%              More than 50% 
+##                         20                         24 
+## Nothing (0% — Free / Walk) 
+##                         22 
+##                             Stress
+## Predictor                    Low Moderate High
+##   10% to 25%                   5       23    8
+##   26% to 50%                   1       17   12
+##   Less than 10%                2       15    3
+##   More than 50%                2       14    8
+##   Nothing (0% — Free / Walk)   5       16    1
+##                             Stress
+## Predictor                     Low Moderate High
+##   10% to 25%                 13.9     63.9 22.2
+##   26% to 50%                  3.3     56.7 40.0
+##   Less than 10%              10.0     75.0 15.0
+##   More than 50%               8.3     58.3 33.3
+##   Nothing (0% — Free / Walk) 22.7     72.7  4.5
+## 
+## ----------------------------------
+## Predictor: feel_unsafe 
+## Sample size: 132 
+## ----------------------------------
+## 
+##     Never     Often    Rarely Sometimes 
+##        36         9        47        40 
+##            Stress
+## Predictor   Low Moderate High
+##   Never      10       24    2
+##   Often       0        4    5
+##   Rarely      5       31   11
+##   Sometimes   0       26   14
+##            Stress
+## Predictor    Low Moderate High
+##   Never     27.8     66.7  5.6
+##   Often      0.0     44.4 55.6
+##   Rarely    10.6     66.0 23.4
+##   Sometimes  0.0     65.0 35.0
+## 
+## ----------------------------------
+## Predictor: weather_impact 
+## Sample size: 132 
+## ----------------------------------
+## 
+##  Extremely Moderately Not at all   Slightly  Very much 
+##         15         39         19         33         26 
+##             Stress
+## Predictor    Low Moderate High
+##   Extremely    4        6    5
+##   Moderately   4       25   10
+##   Not at all   3       14    2
+##   Slightly     4       24    5
+##   Very much    0       16   10
+##             Stress
+## Predictor     Low Moderate High
+##   Extremely  26.7     40.0 33.3
+##   Moderately 10.3     64.1 25.6
+##   Not at all 15.8     73.7 10.5
+##   Slightly   12.1     72.7 15.2
+##   Very much   0.0     61.5 38.5
+## 
+## ----------------------------------
+## Predictor: crowding 
+## Sample size: 79 
+## ----------------------------------
+## 
+##         Extremely crowded (overpacked, hard to move/breathe) 
+##                                                            5 
+##    Moderately crowded (all seats taken, few people standing) 
+##                                                           24 
+##                Not crowded (plenty of empty seats and space) 
+##                                                            3 
+##                      Slightly crowded (few empty seats left) 
+##                                                           17 
+## Very crowded (many people standing, standing close together) 
+##                                                           30 
+##                                                               Stress
+## Predictor                                                      Low
+##   Extremely crowded (overpacked, hard to move/breathe)           0
+##   Moderately crowded (all seats taken, few people standing)      0
+##   Not crowded (plenty of empty seats and space)                  0
+##   Slightly crowded (few empty seats left)                        1
+##   Very crowded (many people standing, standing close together)   0
+##                                                               Stress
+## Predictor                                                      Moderate
+##   Extremely crowded (overpacked, hard to move/breathe)                3
+##   Moderately crowded (all seats taken, few people standing)          17
+##   Not crowded (plenty of empty seats and space)                       3
+##   Slightly crowded (few empty seats left)                            14
+##   Very crowded (many people standing, standing close together)       14
+##                                                               Stress
+## Predictor                                                      High
+##   Extremely crowded (overpacked, hard to move/breathe)            2
+##   Moderately crowded (all seats taken, few people standing)       7
+##   Not crowded (plenty of empty seats and space)                   0
+##   Slightly crowded (few empty seats left)                         2
+##   Very crowded (many people standing, standing close together)   16
+##                                                               Stress
+## Predictor                                                        Low
+##   Extremely crowded (overpacked, hard to move/breathe)           0.0
+##   Moderately crowded (all seats taken, few people standing)      0.0
+##   Not crowded (plenty of empty seats and space)                  0.0
+##   Slightly crowded (few empty seats left)                        5.9
+##   Very crowded (many people standing, standing close together)   0.0
+##                                                               Stress
+## Predictor                                                      Moderate
+##   Extremely crowded (overpacked, hard to move/breathe)             60.0
+##   Moderately crowded (all seats taken, few people standing)        70.8
+##   Not crowded (plenty of empty seats and space)                   100.0
+##   Slightly crowded (few empty seats left)                          82.4
+##   Very crowded (many people standing, standing close together)     46.7
+##                                                               Stress
+## Predictor                                                       High
+##   Extremely crowded (overpacked, hard to move/breathe)          40.0
+##   Moderately crowded (all seats taken, few people standing)     29.2
+##   Not crowded (plenty of empty seats and space)                  0.0
+##   Slightly crowded (few empty seats left)                       11.8
+##   Very crowded (many people standing, standing close together)  53.3
+## 
+## ----------------------------------
+## Predictor: sleep_quality 
+## Sample size: 132 
+## ----------------------------------
+## 
+##   Average      Good      Poor Very good Very poor 
+##        56        35        27         9         5 
+##            Stress
+## Predictor   Low Moderate High
+##   Average     2       42   12
+##   Good        7       23    5
+##   Poor        4       13   10
+##   Very good   2        4    3
+##   Very poor   0        3    2
+##            Stress
+## Predictor    Low Moderate High
+##   Average    3.6     75.0 21.4
+##   Good      20.0     65.7 14.3
+##   Poor      14.8     48.1 37.0
+##   Very good 22.2     44.4 33.3
+##   Very poor  0.0     60.0 40.0
+## 
+## ----------------------------------
+## Predictor: workload_pressure 
+## Sample size: 132 
+## ----------------------------------
+## 
+##      High       Low  Moderate Very high  Very low 
+##        36        12        64        18         2 
+##            Stress
+## Predictor   Low Moderate High
+##   High        4       20   12
+##   Low         1        6    5
+##   Moderate    6       47   11
+##   Very high   4       10    4
+##   Very low    0        2    0
+##            Stress
+## Predictor     Low Moderate  High
+##   High       11.1     55.6  33.3
+##   Low         8.3     50.0  41.7
+##   Moderate    9.4     73.4  17.2
+##   Very high  22.2     55.6  22.2
+##   Very low    0.0    100.0   0.0
+## 
+## ----------------------------------
+## Predictor: stress_these_days 
+## Sample size: 132 
+## ----------------------------------
+## 
+##     Not at all  Only a little    Rather much To some extent 
+##             24             51              9             45 
+##      Very much 
+##              3 
+##                 Stress
+## Predictor        Low Moderate High
+##   Not at all       9       12    3
+##   Only a little    2       37   12
+##   Rather much      1        6    2
+##   To some extent   3       28   14
+##   Very much        0        2    1
+##                 Stress
+## Predictor         Low Moderate High
+##   Not at all     37.5     50.0 12.5
+##   Only a little   3.9     72.5 23.5
+##   Rather much    11.1     66.7 22.2
+##   To some extent  6.7     62.2 31.1
+##   Very much       0.0     66.7 33.3</code></pre>
+</div>
 <div id="primary-hypothesis-driven-model" class="section level1">
 <h1>4. Primary (hypothesis-driven) model</h1>
 <p>One model containing all five hypotheses plus the two controls named
 in the STS guide. This is the <strong>confirmatory</strong> model and is
 reported in full regardless of which terms are significant - the point
 of this analysis is to test H1-H5, not to optimise AIC.</p>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
 <pre><code>## Call:
 ## polr(formula = stress_level ~ main_mode + distance_num + vehicle_changes_num + 
 ##     wait_time_num + seat + sleep_quality_num + workload_pressure_num, 
@@ -3115,24 +3425,15 @@ variables).</p>
 </div>
 <div id="hypothesis-level-likelihood-ratio-tests" class="section level1">
 <h1>4.5 Hypothesis-level likelihood-ratio tests</h1>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred
-## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred
-## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred</code></pre>
-<pre><code>##                Hypothesis LR_Statistic Degrees_of_Freedom
-## 1 H1: Main transport mode    8.8493177                  4
-## 2     H2: Travel distance    2.4580867                  1
-## 3     H3: Vehicle changes    0.7994740                  1
-## 4        H4: Waiting time    1.7046687                  1
-## 5   H5: Seat availability    0.5432462                  2
-##   P_Value
-## 1 0.06498
-## 2 0.11690
-## 3 0.37130
-## 4 0.19170
-## 5 0.76210</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred
+## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred
+## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
+<pre><code>##                Hypothesis LR_Statistic Degrees_of_Freedom P_Value
+## 1 H1: Main transport mode    8.8493177                  4 0.06498
+## 2     H2: Travel distance    2.4580867                  1 0.11690
+## 3     H3: Vehicle changes    0.7994740                  1 0.37130
+## 4        H4: Waiting time    1.7046687                  1 0.19170
+## 5   H5: Seat availability    0.5432462                  2 0.76210</code></pre>
 <pre><code>##                Model Log_Likelihood All_Coefficients_Finite
 ## 1       No main mode      -97.87164                    TRUE
 ## 2        No distance      -94.67603                    TRUE
@@ -3150,8 +3451,7 @@ variables).</p>
 <h1>5. Proportional-odds assumption (Brant test)</h1>
 <p>Tests whether each predictor’s effect is the same across both
 cut-points (Low|Moderate vs. Moderate|High).</p>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
 <pre><code>## -------------------------------------------------------------------------------------------- 
 ## Test for                         X2  df  probability 
 ## -------------------------------------------------------------------------------------------- 
@@ -3170,8 +3470,8 @@ cut-points (Low|Moderate vs. Moderate|High).</p>
 ## -------------------------------------------------------------------------------------------- 
 ## 
 ## H0: Parallel Regression Assumption holds</code></pre>
-<pre><code>## Warning in brant(m_full): 22 combinations in table(dv,ivs) do
-## not occur. Because of that, the test results might be invalid.</code></pre>
+<pre><code>## Warning in brant(m_full): 22 combinations in table(dv,ivs) do not
+## occur. Because of that, the test results might be invalid.</code></pre>
 <p><code>brant()</code>’s own warning (“N combinations in table(dv, ivs)
 do not occur”) is the same sparse-Low-cell issue from Section 0 feeding
 into this test - so a borderline omnibus p-value should be read as
@@ -3210,8 +3510,7 @@ anova(m_reduced, m_full)   # LR test: reduced vs. full</code></pre>
 <div id="robustness-check-late_arrivals-instead-of-wait_time" class="section level1">
 <h1>7. Robustness check: <code>late_arrivals</code> instead of
 <code>wait_time</code></h1>
-<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1
-## occurred</code></pre>
+<pre><code>## Warning: glm.fit: fitted probabilities numerically 0 or 1 occurred</code></pre>
 <pre><code>## Call:
 ## polr(formula = stress_level ~ main_mode + distance_num + vehicle_changes_num + 
 ##     late_arrivals_num + seat + sleep_quality_num + workload_pressure_num, 

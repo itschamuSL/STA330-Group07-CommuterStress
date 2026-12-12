@@ -660,6 +660,7 @@ knitr::kable(
   )
 )
 
+
 ```
 
 
@@ -752,6 +753,74 @@ kable(table(main_mode = data$main_mode, seat = data$seat),
 Both stay in the model because H1 and H5 are separate hypotheses, but
 `seat`'s coefficient should be read as "stand vs. seat, essentially
 among bus/train riders" rather than as fully independent of mode.
+
+
+# 3. Stage 4 - Ordinal predictor assessment
+
+```{r}
+# Identify ordinal predictors requiring further assessment.
+ordinal_candidates <- c(
+  "distance",
+  "trip_time",
+  "wait_time",
+  "vehicle_changes",
+  "late_arrivals",
+  "travel_budget",
+  "feel_unsafe",
+  "weather_impact",
+  "crowding",
+  "sleep_quality",
+  "workload_pressure",
+  "stress_these_days"
+)
+
+# Inspect category frequencies and outcome distributions.
+ordinal_audit <- lapply(ordinal_candidates, function(variable) {
+
+  audit_data <- data
+
+  # Respect conditional applicability.
+  if (variable == "crowding") {
+    audit_data <- audit_data[
+      audit_data$main_mode %in% c("Bus", "Train"),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  audit_data <- audit_data[
+    !is.na(audit_data[[variable]]) &
+      !is.na(audit_data$stress_level),
+    ,
+    drop = FALSE
+  ]
+
+  cat("\n----------------------------------\n")
+  cat("Predictor:", variable, "\n")
+  cat("Sample size:", nrow(audit_data), "\n")
+  cat("----------------------------------\n")
+
+  # Category frequencies.
+  print(table(audit_data[[variable]]))
+
+  # Cross-tabulation against commuter stress.
+  tab <- table(
+    Predictor = audit_data[[variable]],
+    Stress = audit_data$stress_level
+  )
+
+  print(tab)
+
+  # Row percentages.
+  print(round(prop.table(tab, margin = 1) * 100, 1))
+
+  invisible(tab)
+})
+
+names(ordinal_audit) <- ordinal_candidates
+
+```
+
 
 # 4. Primary (hypothesis-driven) model
 
