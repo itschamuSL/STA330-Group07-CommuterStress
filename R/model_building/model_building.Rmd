@@ -233,15 +233,19 @@ data_screen[screening_vars] <- lapply(
 
 # Function to fit one predictor at a time and compare it with
 # an intercept-only model using a likelihood-ratio test.
+
+# Fit and assess one univariable ordinal regression model.
 screen_one_predictor <- function(variable, dat) {
 
   screening_data <- dat
+  warning_messages <- character(0)
 
-  # Apply the questionnaire eligibility rules.
+  # Apply questionnaire eligibility rules.
   if (variable == "seat") {
+
     screening_data <- screening_data[
       !is.na(screening_data$seat) &
-        screening_data$seat %in% c(
+        as.character(screening_data$seat) %in% c(
           "Usually stand",
           "Usually get a seat"
         ),
@@ -251,15 +255,17 @@ screen_one_predictor <- function(variable, dat) {
   }
 
   if (variable == "crowding") {
+
     screening_data <- screening_data[
-      screening_data$main_mode %in% c("Bus", "Train") &
+      as.character(screening_data$main_mode) %in%
+        c("Bus", "Train") &
         !is.na(screening_data$crowding),
       ,
       drop = FALSE
     ]
   }
 
-  # Keep only observations complete for this outcome-predictor pair.
+  # Use complete observations for the outcome and predictor.
   screening_data <- screening_data[
     complete.cases(
       screening_data[, c("stress_level", variable)]
@@ -275,84 +281,205 @@ screen_one_predictor <- function(variable, dat) {
   n_used <- nrow(screening_data)
   n_levels <- nlevels(screening_data[[variable]])
 
-  # Do not fit a model when there is insufficient variation.
-  if (n_used == 0 || n_levels < 2 ||
-      length(unique(screening_data$stress_level)) < 2) {
-    return(data.frame(
+  # Helper for returning a consistent screening result.
+  make_result <- function(
+    lr = NA_real_,
+    df = NA_real_,
+    p = NA_real_,
+    status = "Not estimable",
+    warning_text = NA_character_
+  ) {
+
+    data.frame(
       Predictor = variable,
       N = n_used,
       Categories = n_levels,
-      LR_Statistic = NA_real_,
-      Degrees_of_Freedom = NA_real_,
-      P_Value = NA_real_,
-      Status = "Not estimable"
-    ))
+      LR_Statistic = lr,
+      Degrees_of_Freedom = df,
+      P_Value = p,
+      Status = status,
+      Warnings = warning_text,
+      stringsAsFactors = FALSE
+    )
   }
 
-  # Fit null and univariable proportional-odds models
-  # on exactly the same observations.
-  formula_null <- stress_level ~ 1
+  # Check whether the model can be estimated.
+  if (
+    n_used == 0 ||
+    n_levels < 2 ||
+    length(unique(screening_data$stress_level)) < 2
+  ) {
+    return(make_result())
+  }
 
-  formula_full <- reformulate(
-    variable,
-    response = "stress_level"
+  # Fit models while recording all R warnings.
+  fit_with_warnings <- function(formula, model_data) {
+
+    warnings <- character(0)
+
+    fit <- tryCatch(
+      withCallingHandlers(
+        MASS::polr(
+          formula,
+          data = model_data,
+          Hess = TRUE,
+          method = "logistic"
+        ),
+        warning = function(w) {
+
+          warnings <<- c(
+            warnings,
+            conditionMessage(w)
+          )
+
+          invokeRestart("muffleWarning")
+        }
+      ),
+      error = function(e) e
+    )
+
+    list(
+      fit = fit,
+      warnings = unique(warnings)
+    )
+  }
+
+  # Fit the intercept-only and predictor models.
+  null_result <- fit_with_warnings(
+    stress_level ~ 1,
+    screening_data
   )
 
-  fit_result <- tryCatch({
+  full_result <- fit_with_warnings(
+    reformulate(
+      variable,
+      response = "stress_level"
+    ),
+    screening_data
+  )
 
-    model_null <- MASS::polr(
-      formula_null,
-      data = screening_data,
-      Hess = TRUE,
-      method = "logistic"
+  warning_messages <- unique(c(
+    null_result$warnings,
+    full_result$warnings
+  ))
+
+  warning_text <- if (length(warning_messages) > 0) {
+    paste(warning_messages, collapse = " | ")
+  } else {
+    NA_character_
+  }
+
+  # Handle fitting errors.
+  if (
+    inherits(null_result$fit, "error") ||
+    inherits(full_result$fit, "error")
+  ) {
+
+    error_messages <- c(
+      if (inherits(null_result$fit, "error")) {
+        paste("Null model:", conditionMessage(null_result$fit))
+      },
+      if (inherits(full_result$fit, "error")) {
+        paste("Predictor model:", conditionMessage(full_result$fit))
+      }
     )
 
-    model_full <- MASS::polr(
-      formula_full,
-      data = screening_data,
-      Hess = TRUE,
-      method = "logistic"
+    return(
+      make_result(
+        status = "Fit failed",
+        warning_text = paste(
+          c(warning_messages, error_messages),
+          collapse = " | "
+        )
+      )
     )
+  }
 
-    lr_stat <- 2 * (
-      as.numeric(logLik(model_full)) -
-        as.numeric(logLik(model_null))
+  model_null <- null_result$fit
+  model_full <- full_result$fit
+
+  # Check coefficient estimates and Hessian.
+  coefficients <- coef(model_full)
+  hessian <- model_full$Hessian
+
+  invalid_estimates <- (
+    length(coefficients) == 0 ||
+    any(!is.finite(coefficients)) ||
+    is.null(hessian) ||
+    any(!is.finite(hessian))
+  )
+
+  if (invalid_estimates) {
+
+    return(
+      make_result(
+        status = "Invalid numerical estimates",
+        warning_text = warning_text
+      )
     )
+  }
 
-    df_diff <- attr(logLik(model_full), "df") -
-      attr(logLik(model_null), "df")
+  # Calculate the overall likelihood-ratio test.
+  lr_stat <- 2 * (
+    as.numeric(logLik(model_full)) -
+      as.numeric(logLik(model_null))
+  )
 
-    p_value <- pchisq(
-      lr_stat,
-      df = df_diff,
-      lower.tail = FALSE
+  df_diff <- attr(logLik(model_full), "df") -
+    attr(logLik(model_null), "df")
+
+  if (
+    !is.finite(lr_stat) ||
+    !is.finite(df_diff) ||
+    df_diff <= 0
+  ) {
+
+    return(
+      make_result(
+        status = "Invalid LR comparison",
+        warning_text = warning_text
+      )
     )
+  }
 
-    data.frame(
-      Predictor = variable,
-      N = n_used,
-      Categories = n_levels,
-      LR_Statistic = lr_stat,
-      Degrees_of_Freedom = df_diff,
-      P_Value = p_value,
-      Status = "Fitted"
+  # Protect against tiny negative values caused by numerical precision.
+  if (lr_stat < 0 && lr_stat > -1e-7) {
+    lr_stat <- 0
+  }
+
+  if (lr_stat < 0) {
+
+    return(
+      make_result(
+        lr = lr_stat,
+        df = df_diff,
+        status = "Invalid LR comparison",
+        warning_text = warning_text
+      )
     )
+  }
 
-  }, error = function(e) {
+  p_value <- pchisq(
+    lr_stat,
+    df = df_diff,
+    lower.tail = FALSE
+  )
 
-    data.frame(
-      Predictor = variable,
-      N = n_used,
-      Categories = n_levels,
-      LR_Statistic = NA_real_,
-      Degrees_of_Freedom = NA_real_,
-      P_Value = NA_real_,
-      Status = paste("Fit failed:", conditionMessage(e))
-    )
-  })
+  fit_status <- if (length(warning_messages) > 0) {
+    "Fitted with warnings"
+  } else {
+    "Fitted without warnings"
+  }
 
-  fit_result
+  make_result(
+    lr = lr_stat,
+    df = df_diff,
+    p = p_value,
+    status = fit_status,
+    warning_text = warning_text
+  )
 }
+
 
 # Run the univariable screening.
 screening_results <- do.call(
@@ -385,6 +512,152 @@ screening_results$P_Value <- signif(
 knitr::kable(
   screening_results,
   caption = "Univariable ordinal logistic regression screening"
+)
+
+
+# Coefficient-level odds ratios and approximate 95% CIs
+
+extract_screening_effects <- function(variable, dat) {
+
+  screening_data <- dat
+
+  # Apply the same eligibility rules used in the LR screening.
+  if (variable == "seat") {
+
+    screening_data <- screening_data[
+      !is.na(screening_data$seat) &
+        as.character(screening_data$seat) %in% c(
+          "Usually stand",
+          "Usually get a seat"
+        ),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  if (variable == "crowding") {
+
+    screening_data <- screening_data[
+      as.character(screening_data$main_mode) %in%
+        c("Bus", "Train") &
+        !is.na(screening_data$crowding),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  screening_data <- screening_data[
+    complete.cases(
+      screening_data[, c("stress_level", variable)]
+    ),
+    ,
+    drop = FALSE
+  ]
+
+  screening_data[[variable]] <- droplevels(
+    factor(screening_data[[variable]])
+  )
+
+  if (
+    nlevels(screening_data[[variable]]) < 2 ||
+    length(unique(screening_data$stress_level)) < 2
+  ) {
+    return(NULL)
+  }
+
+  # Extract only models that fitted without warnings.
+  screening_status <- screening_results$Status[
+    match(variable, screening_results$Predictor)
+  ]
+
+  if (
+    is.na(screening_status) ||
+    screening_status != "Fitted without warnings"
+  ) {
+    return(NULL)
+  }
+
+  model <- tryCatch(
+    MASS::polr(
+      reformulate(variable, response = "stress_level"),
+      data = screening_data,
+      Hess = TRUE,
+      method = "logistic"
+    ),
+    error = function(e) NULL
+  )
+
+  if (is.null(model)) {
+    return(NULL)
+  }
+
+  estimates <- coef(model)
+
+  standard_errors <- tryCatch(
+    sqrt(diag(solve(model$Hessian))),
+    error = function(e) NULL
+  )
+
+  if (
+    is.null(standard_errors) ||
+    any(!is.finite(standard_errors))
+  ) {
+    return(NULL)
+  }
+
+  standard_errors <- standard_errors[names(estimates)]
+
+  if (
+    anyNA(standard_errors) ||
+    any(!is.finite(estimates))
+  ) {
+    return(NULL)
+  }
+
+  lower <- estimates - 1.96 * standard_errors
+  upper <- estimates + 1.96 * standard_errors
+
+  # Under MASS::polr's default cumulative-logit
+  # parameterisation, positive slopes indicate higher
+  # odds of being in a higher stress category.
+  data.frame(
+    Predictor = variable,
+    Category_Contrast = names(estimates),
+    Odds_Ratio = exp(estimates),
+    CI_Lower = exp(lower),
+    CI_Upper = exp(upper),
+    stringsAsFactors = FALSE
+  )
+}
+
+screening_effects <- do.call(
+  rbind,
+  lapply(
+    screening_vars,
+    extract_screening_effects,
+    dat = data_screen
+  )
+)
+
+if (is.null(screening_effects)) {
+
+  screening_effects <- data.frame(
+    Predictor = character(),
+    Category_Contrast = character(),
+    Odds_Ratio = numeric(),
+    CI_Lower = numeric(),
+    CI_Upper = numeric()
+  )
+
+}
+
+knitr::kable(
+  screening_effects,
+  digits = 3,
+  caption = paste(
+    "Category-level odds ratios and approximate 95% Wald confidence intervals",
+    "(models fitted without warnings only)"
+  )
 )
 
 ```
