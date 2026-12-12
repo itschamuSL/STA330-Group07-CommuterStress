@@ -177,24 +177,30 @@ That assumption is checked directly in Section 3.6.
 
 ## 2.3 Predictor specification
 
-Each ordinal predictor (distance, vehicle changes, waiting time, sleep
-quality, workload pressure) could be entered either as a full factor
-(one parameter per category) or as a single numeric trend score (one
-parameter total, assuming a roughly linear effect in the log-odds).
-Each predictor was first examined as an ordered factor against
-`stress_level`, using orthogonal polynomial contrasts (linear,
-quadratic, cubic, ...).
 
-The trend checks did not provide equally strong evidence of linearity
-for every predictor. In particular, none of the individual polynomial
-terms for distance reached significance. For waiting time, the linear
-term was significant (t = 4.37), while the quadratic and cubic terms
-were not. Distance was nevertheless retained as `distance_num` in the
-final model because H2 was specified in advance and should be tested
-rather than removed based on preliminary significance. The numeric
-trend scores provide a more parsimonious specification, but their
-interpretation as linear effects should be made cautiously where the
-trend checks provide limited support.
+Each ordinal predictor (distance, vehicle changes, waiting time, sleep
+quality, workload pressure) was initially represented as a categorical
+factor. A numerical trend-score specification was then compared with
+the corresponding categorical-factor model using likelihood-ratio
+tests, with both models fitted to identical observations.
+
+The numeric trend models showed evidence of an association with
+stress for distance (p = .001), vehicle changes (p < .001), waiting
+time (p < .001), and sleep quality (p = .049). Workload pressure did
+not show a detectable association (p = .648).
+
+The categorical-factor models did not provide a statistically
+detectable improvement over the corresponding numeric trend models:
+distance (p = .634), vehicle changes (p = .586), waiting time
+(p = .945), sleep quality (p = .570), and workload pressure (p = .259).
+
+These comparisons support the use of the more parsimonious numeric
+trend specifications for the subsequent modelling, while not proving
+that the effects are exactly linear. The interpretation remains
+subject to category frequencies, sparse observations and model
+stability. The five research predictors and controls are retained
+according to the pre-specified research framework rather than selected
+solely on these univariable results.
 
 `main_mode` (nominal, no natural order) and `seat` (which includes a
 structural "not applicable" category) were kept as unordered factors.
