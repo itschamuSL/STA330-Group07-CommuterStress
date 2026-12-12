@@ -3045,6 +3045,141 @@ mode.</p>
 ##   To some extent  6.7     62.2 31.1
 ##   Very much       0.0     66.7 33.3</code></pre>
 </div>
+<div id="stage-4.1---establish-and-validate-ordinal-category-levels" class="section level1">
+<h1>Stage 4.1 - Establish and validate ordinal category levels</h1>
+<pre><code>## 
+## ================================
+## Variable: distance 
+## ================================
+## [1] &quot;Less than 5 km&quot; &quot;5–14 km&quot;        &quot;15–29 km&quot;      
+## [4] &quot;30–49 km&quot;       &quot;50 km or more&quot; 
+## 
+## Less than 5 km        5–14 km       15–29 km       30–49 km 
+##             36             39             44             12 
+##  50 km or more 
+##              1 
+## 
+## ================================
+## Variable: trip_time 
+## ================================
+## [1] &quot;Under 30 min&quot;  &quot;30–59 min&quot;     &quot;1 to 1½ hours&quot; &quot;1½ to 2 hours&quot;
+## [5] &quot;Over 2 hours&quot; 
+## 
+##  Under 30 min     30–59 min 1 to 1½ hours 1½ to 2 hours 
+##            44            35            24            23 
+##  Over 2 hours 
+##             6 
+## 
+## ================================
+## Variable: vehicle_changes 
+## ================================
+## [1] &quot;No change&quot;         &quot;1 change&quot;          &quot;2 changes&quot;        
+## [4] &quot;3 or more changes&quot;
+## 
+##         No change          1 change         2 changes 
+##                62                35                26 
+## 3 or more changes 
+##                 9 
+## 
+## ================================
+## Variable: wait_time 
+## ================================
+## [1] &quot;I don&#39;t wait&quot; &quot;Under 5 min&quot;  &quot;5–15 min&quot;     &quot;15+ min&quot;     
+## 
+## I don&#39;t wait  Under 5 min     5–15 min      15+ min 
+##           43           25           48           16 
+## 
+## ================================
+## Variable: late_arrivals 
+## ================================
+## [1] &quot;0 days per week (Never)&quot; &quot;1 day per week&quot;         
+## [3] &quot;2–3 days per week&quot;       &quot;4+ days per week&quot;       
+## 
+## 0 days per week (Never)          1 day per week 
+##                      47                      45 
+##       2–3 days per week        4+ days per week 
+##                      37                       3 
+## 
+## ================================
+## Variable: travel_budget 
+## ================================
+## [1] &quot;Nothing (0% — Free / Walk)&quot; &quot;Less than 10%&quot;             
+## [3] &quot;10% to 25%&quot;                 &quot;26% to 50%&quot;                
+## [5] &quot;More than 50%&quot;             
+## 
+## Nothing (0% — Free / Walk)              Less than 10% 
+##                         22                         20 
+##                 10% to 25%                 26% to 50% 
+##                         36                         30 
+##              More than 50% 
+##                         24 
+## 
+## ================================
+## Variable: feel_unsafe 
+## ================================
+## [1] &quot;Never&quot;     &quot;Rarely&quot;    &quot;Sometimes&quot; &quot;Often&quot;    
+## 
+##     Never    Rarely Sometimes     Often 
+##        36        47        40         9 
+## 
+## ================================
+## Variable: weather_impact 
+## ================================
+## [1] &quot;Not at all&quot; &quot;Slightly&quot;   &quot;Moderately&quot; &quot;Very much&quot; 
+## [5] &quot;Extremely&quot; 
+## 
+## Not at all   Slightly Moderately  Very much  Extremely 
+##         19         33         39         26         15 
+## 
+## ================================
+## Variable: crowding 
+## ================================
+## [1] &quot;Not crowded (plenty of empty seats and space)&quot;               
+## [2] &quot;Slightly crowded (few empty seats left)&quot;                     
+## [3] &quot;Moderately crowded (all seats taken, few people standing)&quot;   
+## [4] &quot;Very crowded (many people standing, standing close together)&quot;
+## [5] &quot;Extremely crowded (overpacked, hard to move/breathe)&quot;        
+## 
+##                Not crowded (plenty of empty seats and space) 
+##                                                            3 
+##                      Slightly crowded (few empty seats left) 
+##                                                           17 
+##    Moderately crowded (all seats taken, few people standing) 
+##                                                           24 
+## Very crowded (many people standing, standing close together) 
+##                                                           30 
+##         Extremely crowded (overpacked, hard to move/breathe) 
+##                                                            5 
+##                                                         &lt;NA&gt; 
+##                                                           53 
+## 
+## ================================
+## Variable: sleep_quality 
+## ================================
+## [1] &quot;Very poor&quot; &quot;Poor&quot;      &quot;Average&quot;   &quot;Good&quot;      &quot;Very good&quot;
+## 
+## Very poor      Poor   Average      Good Very good 
+##         5        27        56        35         9 
+## 
+## ================================
+## Variable: workload_pressure 
+## ================================
+## [1] &quot;Very low&quot;  &quot;Low&quot;       &quot;Moderate&quot;  &quot;High&quot;      &quot;Very high&quot;
+## 
+##  Very low       Low  Moderate      High Very high 
+##         2        12        64        36        18 
+## 
+## ================================
+## Variable: stress_these_days 
+## ================================
+## [1] &quot;Not at all&quot;     &quot;Only a little&quot;  &quot;To some extent&quot;
+## [4] &quot;Rather much&quot;    &quot;Very much&quot;     
+## 
+##     Not at all  Only a little To some extent    Rather much 
+##             24             51             45              9 
+##      Very much 
+##              3</code></pre>
+</div>
 <div id="primary-hypothesis-driven-model" class="section level1">
 <h1>4. Primary (hypothesis-driven) model</h1>
 <p>One model containing all five hypotheses plus the two controls named

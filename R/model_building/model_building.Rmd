@@ -820,6 +820,180 @@ ordinal_audit <- lapply(ordinal_candidates, function(variable) {
 names(ordinal_audit) <- ordinal_candidates
 
 ```
+# Stage 4.1 - Establish and validate ordinal category levels
+
+```{r}
+
+
+
+# Define the intended order of each ordinal predictor.
+ordinal_levels <- list(
+
+  distance = c(
+    "Less than 5 km",
+    "5–14 km",
+    "15–29 km",
+    "30–49 km",
+    "50 km or more"
+  ),
+
+  trip_time = c(
+    "Under 30 min",
+    "30–59 min",
+    "1 to 1½ hours",
+    "1½ to 2 hours",
+    "Over 2 hours"
+  ),
+
+  vehicle_changes = c(
+    "No change",
+    "1 change",
+    "2 changes",
+    "3 or more changes"
+  ),
+
+  wait_time = c(
+    "I don't wait",
+    "Under 5 min",
+    "5–15 min",
+    "15+ min"
+  ),
+
+  late_arrivals = c(
+    "0 days per week (Never)",
+    "1 day per week",
+    "2–3 days per week",
+    "4+ days per week"
+  ),
+
+  travel_budget = c(
+    "Nothing (0% — Free / Walk)",
+    "Less than 10%",
+    "10% to 25%",
+    "26% to 50%",
+    "More than 50%"
+  ),
+
+  feel_unsafe = c(
+    "Never",
+    "Rarely",
+    "Sometimes",
+    "Often"
+  ),
+
+  weather_impact = c(
+    "Not at all",
+    "Slightly",
+    "Moderately",
+    "Very much",
+    "Extremely"
+  ),
+
+  crowding = c(
+    "Not crowded (plenty of empty seats and space)",
+    "Slightly crowded (few empty seats left)",
+    "Moderately crowded (all seats taken, few people standing)",
+    "Very crowded (many people standing, standing close together)",
+    "Extremely crowded (overpacked, hard to move/breathe)"
+  ),
+
+  sleep_quality = c(
+    "Very poor",
+    "Poor",
+    "Average",
+    "Good",
+    "Very good"
+  ),
+
+  workload_pressure = c(
+    "Very low",
+    "Low",
+    "Moderate",
+    "High",
+    "Very high"
+  ),
+
+  stress_these_days = c(
+    "Not at all",
+    "Only a little",
+    "To some extent",
+    "Rather much",
+    "Very much"
+  )
+)
+
+# Use the existing merged waiting-time variable.
+ordinal_sources <- list(
+  distance = data$distance,
+  trip_time = data$trip_time,
+  vehicle_changes = data$vehicle_changes,
+  wait_time = wait_time_merged,
+  late_arrivals = data$late_arrivals,
+  travel_budget = data$travel_budget,
+  feel_unsafe = data$feel_unsafe,
+  weather_impact = data$weather_impact,
+  crowding = data$crowding,
+  sleep_quality = data$sleep_quality,
+  workload_pressure = data$workload_pressure,
+  stress_these_days = data$stress_these_days
+)
+
+# Validate categories before creating ordered factors.
+for (variable in names(ordinal_levels)) {
+
+  x <- as.character(ordinal_sources[[variable]])
+
+  unexpected <- setdiff(
+    unique(x[!is.na(x)]),
+    ordinal_levels[[variable]]
+  )
+
+  if (length(unexpected) > 0) {
+    stop(
+      "Unexpected categories in ", variable, ": ",
+      paste(unexpected, collapse = ", ")
+    )
+  }
+
+  factor_name <- paste0(variable, "_f")
+
+  data[[factor_name]] <- factor(
+    x,
+    levels = ordinal_levels[[variable]],
+    ordered = TRUE
+  )
+
+  # Ensure that recoding has not introduced additional missing values.
+  stopifnot(
+    identical(
+      is.na(x),
+      is.na(data[[factor_name]])
+    )
+  )
+}
+
+# Display the resulting factor levels and frequencies.
+ordinal_factor_audit <- lapply(
+  names(ordinal_levels),
+  function(variable) {
+
+    factor_name <- paste0(variable, "_f")
+
+    cat("\n================================\n")
+    cat("Variable:", variable, "\n")
+    cat("================================\n")
+
+    print(levels(data[[factor_name]]))
+
+    print(
+      table(data[[factor_name]], useNA = "ifany")
+    )
+  }
+)
+
+names(ordinal_factor_audit) <- names(ordinal_levels)
+
+```
 
 
 # 4. Primary (hypothesis-driven) model
