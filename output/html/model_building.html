@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-12-11" />
+<meta name="date" content="2026-12-12" />
 
 <title>Commuter Friction Survey – Model Building (Ordinal Logistic Regression)</title>
 
@@ -1483,7 +1483,7 @@ border-radius: 0px;
 (Ordinal Logistic Regression)</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-12-11</h4>
+<h4 class="date">2026-12-12</h4>
 
 </div>
 
@@ -1721,6 +1721,233 @@ than forced onto a stand &lt;-&gt; seat scale.</p>
 <div id="controls-named-in-the-sts-guide-sleep_quality-workload_pressure" class="section level2">
 <h2>1.7 Controls named in the STS guide: <code>sleep_quality</code>,
 <code>workload_pressure</code></h2>
+<table>
+<caption>Univariable ordinal logistic regression screening</caption>
+<colgroup>
+<col width="2%" />
+<col width="14%" />
+<col width="3%" />
+<col width="8%" />
+<col width="10%" />
+<col width="15%" />
+<col width="8%" />
+<col width="5%" />
+<col width="30%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="left">Predictor</th>
+<th align="right">N</th>
+<th align="right">Categories</th>
+<th align="right">LR_Statistic</th>
+<th align="right">Degrees_of_Freedom</th>
+<th align="right">P_Value</th>
+<th align="left">Status</th>
+<th align="left">Screening_Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">3</td>
+<td align="left">trip_time</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">38.8904335</td>
+<td align="right">4</td>
+<td align="right">0.0000001</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">12</td>
+<td align="left">feel_unsafe</td>
+<td align="right">132</td>
+<td align="right">4</td>
+<td align="right">25.5343655</td>
+<td align="right">3</td>
+<td align="right">0.0000119</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">1</td>
+<td align="left">main_mode</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">27.9765956</td>
+<td align="right">4</td>
+<td align="right">0.0000126</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">6</td>
+<td align="left">egress_mode</td>
+<td align="right">132</td>
+<td align="right">4</td>
+<td align="right">25.1691111</td>
+<td align="right">3</td>
+<td align="right">0.0000142</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">7</td>
+<td align="left">wait_time</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">24.4128613</td>
+<td align="right">4</td>
+<td align="right">0.0000660</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">4</td>
+<td align="left">vehicle_changes</td>
+<td align="right">132</td>
+<td align="right">4</td>
+<td align="right">20.0339460</td>
+<td align="right">3</td>
+<td align="right">0.0001670</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">5</td>
+<td align="left">access_mode</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">21.5083852</td>
+<td align="right">4</td>
+<td align="right">0.0002510</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">16</td>
+<td align="left">stress_these_days</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">13.8386746</td>
+<td align="right">4</td>
+<td align="right">0.0078280</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">9</td>
+<td align="left">travel_budget</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">13.5046354</td>
+<td align="right">4</td>
+<td align="right">0.0090560</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">2</td>
+<td align="left">distance</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">13.3637608</td>
+<td align="right">4</td>
+<td align="right">0.0096290</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">11</td>
+<td align="left">crowding</td>
+<td align="right">79</td>
+<td align="right">5</td>
+<td align="right">12.7496987</td>
+<td align="right">4</td>
+<td align="right">0.0125700</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">17</td>
+<td align="left">gender</td>
+<td align="right">132</td>
+<td align="right">2</td>
+<td align="right">5.8306541</td>
+<td align="right">1</td>
+<td align="right">0.0157500</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">18</td>
+<td align="left">residence</td>
+<td align="right">132</td>
+<td align="right">3</td>
+<td align="right">7.9176391</td>
+<td align="right">2</td>
+<td align="right">0.0190900</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="even">
+<td align="left">13</td>
+<td align="left">weather_impact</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">7.8160977</td>
+<td align="right">4</td>
+<td align="right">0.0985500</td>
+<td align="left">Fitted</td>
+<td align="left">Retain for further consideration</td>
+</tr>
+<tr class="odd">
+<td align="left">14</td>
+<td align="left">sleep_quality</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">5.8791029</td>
+<td align="right">4</td>
+<td align="right">0.2084000</td>
+<td align="left">Fitted</td>
+<td align="left">Review with theory and other evidence</td>
+</tr>
+<tr class="even">
+<td align="left">8</td>
+<td align="left">late_arrivals</td>
+<td align="right">132</td>
+<td align="right">4</td>
+<td align="right">3.5672219</td>
+<td align="right">3</td>
+<td align="right">0.3121000</td>
+<td align="left">Fitted</td>
+<td align="left">Review with theory and other evidence</td>
+</tr>
+<tr class="odd">
+<td align="left">10</td>
+<td align="left">seat</td>
+<td align="right">94</td>
+<td align="right">2</td>
+<td align="right">0.9345949</td>
+<td align="right">1</td>
+<td align="right">0.3337000</td>
+<td align="left">Fitted</td>
+<td align="left">Review with theory and other evidence</td>
+</tr>
+<tr class="even">
+<td align="left">15</td>
+<td align="left">workload_pressure</td>
+<td align="right">132</td>
+<td align="right">5</td>
+<td align="right">4.2306536</td>
+<td align="right">4</td>
+<td align="right">0.3757000</td>
+<td align="left">Fitted</td>
+<td align="left">Review with theory and other evidence</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 <div id="is-a-numeric-trend-score-a-safe-simplification" class="section level1">

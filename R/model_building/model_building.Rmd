@@ -185,6 +185,211 @@ data$workload_pressure_f   <- factor(data$workload_pressure, levels = work_level
 data$workload_pressure_num <- as.numeric(data$workload_pressure_f) - 1  # 0..4
 ```
 
+```{r}
+
+# 2. Exploratory univariable ordinal regression screening
+
+# Candidate predictors agreed after descriptive screening.
+# Ordinal predictors are initially treated as categorical factors.
+screening_vars <- c(
+  "main_mode",
+  "distance",
+  "trip_time",
+  "vehicle_changes",
+  "access_mode",
+  "egress_mode",
+  "wait_time",
+  "late_arrivals",
+  "travel_budget",
+  "seat",
+  "crowding",
+  "feel_unsafe",
+  "weather_impact",
+  "sleep_quality",
+  "workload_pressure",
+  "stress_these_days",
+  "gender",
+  "residence"
+)
+
+# Confirm that all candidate variables exist.
+missing_vars <- setdiff(screening_vars, names(data))
+
+if (length(missing_vars) > 0) {
+  stop(
+    "These screening variables are missing from the dataset: ",
+    paste(missing_vars, collapse = ", ")
+  )
+}
+
+# Use factors for the initial screening so that ordinal category
+# spacing is not assumed and nominal predictors remain unordered.
+data_screen <- data
+
+data_screen[screening_vars] <- lapply(
+  data_screen[screening_vars],
+  factor
+)
+
+# Function to fit one predictor at a time and compare it with
+# an intercept-only model using a likelihood-ratio test.
+screen_one_predictor <- function(variable, dat) {
+
+  screening_data <- dat
+
+  # Apply the questionnaire eligibility rules.
+  if (variable == "seat") {
+    screening_data <- screening_data[
+      !is.na(screening_data$seat) &
+        screening_data$seat %in% c(
+          "Usually stand",
+          "Usually get a seat"
+        ),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  if (variable == "crowding") {
+    screening_data <- screening_data[
+      screening_data$main_mode %in% c("Bus", "Train") &
+        !is.na(screening_data$crowding),
+      ,
+      drop = FALSE
+    ]
+  }
+
+  # Keep only observations complete for this outcome-predictor pair.
+  screening_data <- screening_data[
+    complete.cases(
+      screening_data[, c("stress_level", variable)]
+    ),
+    ,
+    drop = FALSE
+  ]
+
+  screening_data[[variable]] <- droplevels(
+    factor(screening_data[[variable]])
+  )
+
+  n_used <- nrow(screening_data)
+  n_levels <- nlevels(screening_data[[variable]])
+
+  # Do not fit a model when there is insufficient variation.
+  if (n_used == 0 || n_levels < 2 ||
+      length(unique(screening_data$stress_level)) < 2) {
+    return(data.frame(
+      Predictor = variable,
+      N = n_used,
+      Categories = n_levels,
+      LR_Statistic = NA_real_,
+      Degrees_of_Freedom = NA_real_,
+      P_Value = NA_real_,
+      Status = "Not estimable"
+    ))
+  }
+
+  # Fit null and univariable proportional-odds models
+  # on exactly the same observations.
+  formula_null <- stress_level ~ 1
+
+  formula_full <- reformulate(
+    variable,
+    response = "stress_level"
+  )
+
+  fit_result <- tryCatch({
+
+    model_null <- MASS::polr(
+      formula_null,
+      data = screening_data,
+      Hess = TRUE,
+      method = "logistic"
+    )
+
+    model_full <- MASS::polr(
+      formula_full,
+      data = screening_data,
+      Hess = TRUE,
+      method = "logistic"
+    )
+
+    lr_stat <- 2 * (
+      as.numeric(logLik(model_full)) -
+        as.numeric(logLik(model_null))
+    )
+
+    df_diff <- attr(logLik(model_full), "df") -
+      attr(logLik(model_null), "df")
+
+    p_value <- pchisq(
+      lr_stat,
+      df = df_diff,
+      lower.tail = FALSE
+    )
+
+    data.frame(
+      Predictor = variable,
+      N = n_used,
+      Categories = n_levels,
+      LR_Statistic = lr_stat,
+      Degrees_of_Freedom = df_diff,
+      P_Value = p_value,
+      Status = "Fitted"
+    )
+
+  }, error = function(e) {
+
+    data.frame(
+      Predictor = variable,
+      N = n_used,
+      Categories = n_levels,
+      LR_Statistic = NA_real_,
+      Degrees_of_Freedom = NA_real_,
+      P_Value = NA_real_,
+      Status = paste("Fit failed:", conditionMessage(e))
+    )
+  })
+
+  fit_result
+}
+
+# Run the univariable screening.
+screening_results <- do.call(
+  rbind,
+  lapply(
+    screening_vars,
+    screen_one_predictor,
+    dat = data_screen
+  )
+)
+
+# Add the exploratory screening decision.
+screening_results$Screening_Decision <- ifelse(
+  !is.na(screening_results$P_Value) &
+    screening_results$P_Value <= 0.15,
+  "Retain for further consideration",
+  "Review with theory and other evidence"
+)
+
+# Display the results, ordered by p-value.
+screening_results <- screening_results[
+  order(screening_results$P_Value, na.last = TRUE),
+]
+
+screening_results$P_Value <- signif(
+  screening_results$P_Value,
+  4
+)
+
+knitr::kable(
+  screening_results,
+  caption = "Univariable ordinal logistic regression screening"
+)
+
+```
+
+
 # 2. Is a numeric trend score a safe simplification?
 
 Each ordinal predictor is fitted on its own as an **ordered** factor
