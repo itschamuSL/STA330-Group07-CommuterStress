@@ -1,0 +1,485 @@
+---
+title: "Commuter Friction Survey – Ordinal Logistic Regression Model Building"
+subtitle: "Variable selection, final model, diagnostics and validation"
+author: "Group Project – Data Analysis and Preparation of Reports"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+---
+
+```{css, echo = FALSE}
+body, h1, h2, h3, h4, p, li, table, th, td, .toc-content, #TOC {
+  font-family: "Times New Roman", Times, serif;
+}
+body { font-size: 16px; }
+```
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = TRUE,
+                      dev = "ragg_png", dpi = 200,
+                      fig.width = 7.5, fig.height = 4.5)
+```
+
+
+This document builds the final model for arrival stress (Low < Moderate
+< High) among USJ undergraduates. Starting from a candidate pool of
+commuter-friction and control variables, it uses backward elimination
+with likelihood-ratio tests (Agresti, 2007, *An Introduction to
+Categorical Data Analysis*, Section 5.1) to choose the predictors,
+fits a proportional-odds (ordinal logistic) model, checks its
+assumptions, and then assesses how stable the selection is (bootstrap)
+and how well the model predicts new respondents (cross-validation).
+Because the predictors were chosen from this one sample, the *p*-values
+and odds ratios are somewhat optimistic; the bootstrap and
+cross-validation sections quantify this.
+
+```{r packages}
+library(readxl)
+library(here)
+library(MASS)
+library(dplyr)
+library(brant)
+library(car)
+library(knitr)
+```
+
+```{r read-and-recode}
+data <- read_excel(here("data", "clean", "commuter-survey-cleaned.xlsx"), sheet = "Cleaned data")
+
+data$stress_level <- factor(data$stress_level,
+                             levels = c("Low", "Moderate", "High"),
+                             ordered = TRUE)
+
+data$main_mode <- factor(data$main_mode)
+data$main_mode <- relevel(data$main_mode, ref = "Bus")
+
+dist_levels <- c("Less than 5 km", "5–14 km", "15–29 km", "30–49 km", "50 km or more")
+data$distance_num <- as.numeric(factor(data$distance, levels = dist_levels, ordered = TRUE))
+
+vc_levels <- c("No change", "1 change", "2 changes", "3 or more changes")
+data$vehicle_changes_num <- as.numeric(factor(data$vehicle_changes, levels = vc_levels, ordered = TRUE)) - 1
+
+wait_time_merged <- dplyr::recode(data$wait_time,
+                                   "Over 30 min" = "15+ min",
+                                   "15–30 min"   = "15+ min")
+wait_levels <- c("I don't wait", "Under 5 min", "5–15 min", "15+ min")
+data$wait_time_num <- as.numeric(factor(wait_time_merged, levels = wait_levels, ordered = TRUE)) - 1
+
+data$seat <- factor(data$seat,
+                     levels = c("Usually stand", "Usually get a seat",
+                                "Not applicable (walk / bicycle)"))
+
+sleep_levels <- c("Very poor", "Poor", "Average", "Good", "Very good")
+data$sleep_quality_num <- as.numeric(factor(data$sleep_quality, levels = sleep_levels, ordered = TRUE)) - 1
+
+work_levels <- c("Very low", "Low", "Moderate", "High", "Very high")
+data$workload_pressure_num <- as.numeric(factor(data$workload_pressure, levels = work_levels, ordered = TRUE)) - 1
+
+# How often the student feels unsafe during the commute (B12): a
+# plausible friction variable that screened well in the descriptive stage.
+unsafe_levels <- c("Never", "Rarely", "Sometimes", "Often")
+data$feel_unsafe_num <- as.numeric(factor(data$feel_unsafe, levels = unsafe_levels, ordered = TRUE)) - 1
+```
+
+# 1. Candidate predictor pool and why each one is (or isn't) in it
+
+Per Agresti (Section 5.1.1), the usable number of predictors is
+constrained by the rarer outcome category, not just total n: with only
+15 "Low" cases, the commonly cited rule of thumb of roughly 10 events
+per predictor supports very few predictors in the strictest reading.
+That rule is a guideline, not a hard limit, but it is why the candidate
+pool below is deliberately curated rather than "every variable in the
+survey":
+
+- **Travel and friction variables**: `main_mode`, `distance_num`,
+  `vehicle_changes_num`, `wait_time_num`, `seat`, and `feel_unsafe_num`
+  (how often the student feels unsafe during the commute). Safety was
+  included because it is a plausible friction variable and screened
+  with a reasonably strong association with stress in the descriptive
+  stage (Cramer's V = .27).
+- **Control covariates**: `sleep_quality_num` and
+  `workload_pressure_num`, named in the STS guide as controls. Sleep
+  quality looks unremarkable on its own but becomes important once
+  other variables are controlled for, which is why it is not dropped
+  on a univariate screen.
+- **Deliberately excluded as redundant** (Agresti's weight/width point,
+  Section 5.1.2): `trip_time` (correlates with `distance` at
+  rho = .80); `access_mode` and `egress_mode` (both strongly tied to
+  `main_mode`, Cramer's V = .53 and .27); `late_arrivals` and
+  `crowding` (not associated with stress; `crowding` has 53 missing
+  values because the question did not apply to many respondents);
+  demographic variables (`faculty`, `gender`, `study_year`,
+  `residence`, `days_per_week`) and `travel_budget`, `departure_time`,
+  `weather_impact` (none associated with stress in the descriptive
+  screening).
+
+# 2. Backward elimination (Agresti, Section 5.1.3-5.1.4)
+
+Starting from the full candidate model, each step removes the **entire
+variable** (not one dummy level, per Agresti's explicit caution)
+with the largest likelihood-ratio p-value when dropped, and stops once
+no remaining term can be dropped without a significant loss of fit
+(LR p < .10).
+
+```{r backward-elimination}
+# polr() emits "glm.fit: fitted probabilities numerically 0 or 1" from its
+# internal starting-value step whenever a candidate model contains a
+# predictor level with zero Low-stress cases (main_mode = Train, etc.).
+# It is a benign starting-value warning, and it fires once per candidate fit here, so it is silenced inside the
+# elimination loop rather than printed ~20 times. Final-model estimates
+# (Section 3) are finite and of plausible size, which is the real check.
+fit_ord <- function(vars, dat = data) {
+  f_call   <- str2lang(paste("stress_level ~", paste(vars, collapse = " + ")))
+  dat_expr <- substitute(dat)
+  eval(
+    bquote(suppressWarnings(polr(.(f_call), data = .(dat_expr), Hess = TRUE))),
+    envir = parent.frame()
+  )
+}
+
+all_vars <- c("main_mode", "distance_num", "vehicle_changes_num",
+              "wait_time_num", "seat", "feel_unsafe_num",
+              "sleep_quality_num", "workload_pressure_num")
+
+current <- all_vars
+m_cur   <- fit_ord(current)
+step_log <- data.frame(Step = 0, Dropped = "-", Predictors = paste(current, collapse = " + "),
+                        Deviance = deviance(m_cur), df = m_cur$edf, AIC = AIC(m_cur),
+                        LR_p = NA)
+
+step <- 1
+repeat {
+  pvals <- sapply(current, function(v) {
+    trial <- setdiff(current, v)
+    m_trial <- fit_ord(trial)
+    anova(m_cur, m_trial)$`Pr(Chi)`[2]
+  })
+  worst <- names(which.max(pvals))
+  if (all(is.na(pvals)) || pvals[worst] < 0.10 || length(current) <= 3) break
+
+  current <- setdiff(current, worst)
+  m_cur   <- fit_ord(current)
+  step_log <- rbind(step_log, data.frame(
+    Step = step, Dropped = worst, Predictors = paste(current, collapse = " + "),
+    Deviance = deviance(m_cur), df = m_cur$edf, AIC = AIC(m_cur), LR_p = unname(pvals[worst])
+  ))
+  step <- step + 1
+}
+
+kable(step_log, digits = 3, row.names = FALSE,
+      caption = "Backward elimination: each row drops the named variable from the previous row's model")
+
+# Why it stopped: the best remaining candidate for removal
+kable(data.frame(Variable = names(pvals), LR_p_if_dropped = round(unname(pvals), 4))[order(-pvals), ],
+      row.names = FALSE,
+      caption = "Final step: LR p-value for dropping each remaining variable (all below .10, so elimination stops)")
+```
+
+# 3. Final model
+
+```{r final-model}
+m_explore <- m_cur
+summary(m_explore)
+```
+
+```{r final-model-tables}
+ctable <- coef(summary(m_explore))
+ctable <- cbind(ctable, "p value" = pnorm(abs(ctable[, "t value"]), lower.tail = FALSE) * 2)
+or_ci  <- exp(cbind(OR = coef(m_explore), confint(m_explore)))
+
+kable(round(ctable, 4), caption = "Final model: coefficients")
+kable(round(or_ci, 3), caption = "Final model: odds ratios")
+
+cat("AIC (final model):", round(AIC(m_explore), 2), "\n")
+```
+```{r final-model-drop1}
+drop1(m_explore, test = "Chisq")
+```
+
+```{r final-model-vif}
+print(car::vif(m_explore))
+```
+
+```{r final-model-corr}
+kable(round(cor(data[, c("distance_num", "feel_unsafe_num", "sleep_quality_num", "workload_pressure_num")],
+                 use = "pairwise.complete.obs"), 2),
+      caption = "Correlation among the final model's numeric predictors")
+```
+
+**Reading this:**
+
+- **`feel_unsafe`** is the strongest term: each step up in how often a
+  student feels unsafe multiplies the odds of a higher stress category
+  by 3.25 (95% CI 1.96-5.67; LR p < .001).
+- **`sleep_quality`**: each level of better sleep multiplies the odds by
+  0.41 (CI 0.25-0.66; LR p = .0002).
+- **`main_mode`** is jointly significant (LR p < .001, 4 df), but the
+  effect is carried almost entirely by one contrast: Private vehicle vs.
+  Bus, OR = 0.07 (CI 0.02-0.23). Three-wheeler, Train and Walk/bicycle
+  are not distinguishable from Bus (Train has only n = 6, so its
+  interval, 0.14-6.03, is very wide). Report it as "private-vehicle
+  commuters differ from bus commuters", not as a general mode effect.
+- **`distance`** is only just significant (LR p = .045; OR = 1.66, CI
+  1.01-2.75, lower limit barely above 1), so its effect is modest.
+- **`workload_pressure`** is retained as a control (LR p = .088). Its
+  odds ratio is below 1 (0.67): more workload pressure goes with
+  slightly *lower* stress, the opposite of the intuitive direction.
+  With a CI spanning 1 this is not evidence of a real reversal.
+- **Dropped variables:** `wait_time`, `vehicle_changes` and `seat` were
+  eliminated (LR p = .57, .42 and .36 when removed). They overlap with
+  mode and distance, so once those are in the model they add little.
+- VIFs are all below 1.7 and `feel_unsafe` correlates only r = .30 with
+  `distance` and ~0 with the two controls, so it is not standing in for
+  another predictor.
+
+A caution on the p-values: these tests are computed on the same data
+used to *choose* the variables, so they are optimistic (Agresti,
+Section 5.1; Harrell, 2015). Section 5 checks how stable the selection
+is, which is the more honest evidence.
+
+# 4. Proportional-odds assumption
+
+```{r brant-explore}
+brant(m_explore)
+```
+
+The assumption holds: the omnibus test is far from significant
+(chi-square = 6.75, df = 8, p = .56) and no individual term is flagged
+(smallest p = .12, `workload_pressure`). One caveat: `brant()` warns
+that 1 outcome/predictor combination does not occur (the zero-Low Train
+cell), so the test is slightly less trustworthy than its p-values
+suggest.
+
+# 5. How stable is the selected model? (bootstrap)
+
+Variables chosen by elimination on one sample can look better than they
+are. A standard check is to repeat the *whole* selection procedure on
+many bootstrap resamples of the 132 respondents and record how often
+each variable survives (Efron & Tibshirani, 1993). A variable selected
+in nearly every resample is a robust finding; one selected about half
+the time is a coin flip that this particular sample happened to resolve
+one way.
+
+```{r select-backward-fn}
+# The same backward-elimination rule as Section 2, wrapped as a function so
+# it can be re-run on resampled data (Section 5) and inside cross-validation
+# folds (Section 6).
+select_backward <- function(dat) {
+  cur <- all_vars
+  m   <- fit_ord(cur, dat)
+  repeat {
+    if (length(cur) <= 3) break
+    p <- sapply(cur, function(v) {
+      anova(m, fit_ord(setdiff(cur, v), dat))$`Pr(Chi)`[2]
+    })
+    if (all(is.na(p)) || max(p, na.rm = TRUE) < 0.10) break
+    cur <- setdiff(cur, names(which.max(p)))
+    m   <- fit_ord(cur, dat)
+  }
+  cur
+}
+```
+
+```{r bootstrap-selection, cache = TRUE, dependson = c("read-and-recode", "backward-elimination", "select-backward-fn")}
+set.seed(2026)
+B <- 200
+
+picked <- replicate(B, {
+  idx <- sample(nrow(data), replace = TRUE)
+  out <- try(select_backward(data[idx, ]), silent = TRUE)
+  if (inherits(out, "try-error")) rep(NA, length(all_vars)) else all_vars %in% out
+})
+picked <- picked[, !apply(is.na(picked), 2, any), drop = FALSE]
+
+incl <- data.frame(Variable = all_vars,
+                   Selected_pct = round(100 * rowMeans(picked), 1))
+kable(incl[order(-incl$Selected_pct), ], row.names = FALSE,
+      caption = paste0("Share of ", ncol(picked),
+                       " bootstrap resamples in which each variable survived backward elimination"))
+```
+
+Of 200 bootstrap resamples, 153 could be fitted without error (the rest
+produced fits that failed, typically because a resample left a category
+empty) and the table is based on those 153.
+
+**`feel_unsafe` (100%), `sleep_quality` (96%) and `main_mode` (91%) are
+robust**: they survive selection almost regardless of which respondents
+are in the sample. **`distance` (50%) and `workload_pressure` (46%) are
+not**: each is kept only about half the time, so their place in the
+final model (and `distance`'s p = .045) should not be over-interpreted.
+`seat`, `wait_time` and `vehicle_changes` are dropped in most resamples
+(selected 26-33% of the time), consistent with their elimination.
+Odds ratios from a selected model also tend to be somewhat inflated
+(the private-vehicle OR of 0.07 in particular), so they are best read
+as direction and rough size.
+
+# 6. How well would it predict new respondents? (cross-validation)
+
+Everything above describes fit to the 132 respondents the model was
+built on. To estimate performance on people it has not seen, the
+respondents were split into 10 folds (stratified by stress level); each
+fold was predicted by a model fitted to the other nine, repeated over 5
+random splits (Stone, 1974; Hastie, Tibshirani & Friedman, 2009). The
+variable selection (Section 2) is **re-run inside every training fold**,
+because selecting variables on all 132 rows first would leak
+information from the held-out people and make the model look better
+than it is. For reference, the same folds also score (a) always
+predicting the training-set class proportions (the "null") and (b) the
+final model's variables fixed from the full data, shown only to
+quantify how much that leakage flatters the result.
+
+Metrics (all computed on held-out predictions):
+
+- **AUC (High vs. not High)**: the chance that a randomly chosen
+  High-stress student gets a higher predicted High-stress probability
+  than a randomly chosen other student. 0.5 is chance, 1 is perfect.
+- **Log loss**: penalises poorly calibrated probabilities; lower is
+  better.
+- **Quadratic weighted kappa (QWK)**: agreement between predicted and
+  true category that counts a Low-vs-High miss as worse than
+  Low-vs-Moderate. 0 is chance level.
+- **Accuracy** and **mean absolute category error (MAE)**: reported for
+  completeness, but misleading here, since 64% of respondents are
+  Moderate and "always say Moderate" already scores 64%.
+
+```{r cross-validation, cache = TRUE, dependson = c("read-and-recode", "backward-elimination", "final-model", "select-backward-fn")}
+set.seed(7)
+R_reps <- 5; K <- 10
+y_i <- as.integer(data$stress_level)   # 1 = Low, 2 = Moderate, 3 = High
+
+final_vars <- c("main_mode", "distance_num", "feel_unsafe_num",
+                "sleep_quality_num", "workload_pressure_num")
+
+auc_fn <- function(score, pos) {
+  r <- rank(score); n1 <- sum(pos); n0 <- length(pos) - n1
+  (sum(r[pos == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+qwk_fn <- function(y, p) {
+  O <- table(factor(y, 1:3), factor(p, 1:3))
+  W <- outer(1:3, 1:3, function(i, j) (i - j)^2) / 4
+  E <- outer(rowSums(O), colSums(O)) / sum(O)
+  1 - sum(W * O) / sum(W * E)
+}
+metrics_fn <- function(y, P) {
+  pred <- max.col(P, ties.method = "first")
+  c(AUC_High = auc_fn(P[, 3], as.integer(y == 3)),
+    LogLoss  = -mean(log(pmax(P[cbind(seq_along(y), y)], 1e-9))),
+    QWK      = qwk_fn(y, pred),
+    Accuracy = mean(pred == y),
+    MAE      = mean(abs(pred - y)))
+}
+make_folds <- function(y, K) {            # stratified, so every fold has Low cases
+  f <- integer(length(y))
+  for (cl in unique(y)) {
+    ids <- sample(which(y == cl))
+    f[ids] <- rep_len(sample(K), length(ids))
+  }
+  f
+}
+probs <- function(vars, dtr, dte) {
+  suppressWarnings(predict(fit_ord(vars, dtr), newdata = dte, type = "probs"))
+}
+
+model_names <- c("Null (class proportions)",
+                 "Final model, selection inside CV (honest)",
+                 "Final model, variables fixed from full data (optimistic)")
+
+cv_runs <- lapply(seq_len(R_reps), function(r) {
+  folds <- make_folds(y_i, K)
+  out <- replicate(3, matrix(NA_real_, nrow(data), 3), simplify = FALSE)
+  for (f in seq_len(K)) {
+    te <- which(folds == f); tr <- which(folds != f)
+    dtr <- data[tr, ]; dte <- data[te, ]
+    out[[1]][te, ] <- matrix(prop.table(table(factor(y_i[tr], 1:3))),
+                             nrow = length(te), ncol = 3, byrow = TRUE)
+    out[[2]][te, ] <- probs(select_backward(dtr), dtr, dte)
+    out[[3]][te, ] <- probs(final_vars, dtr, dte)
+  }
+  list(metrics = sapply(out, function(P) metrics_fn(y_i, P)), honest = out[[2]])
+})
+
+cv_tab <- Reduce(`+`, lapply(cv_runs, `[[`, "metrics")) / R_reps
+colnames(cv_tab) <- model_names
+kable(round(t(cv_tab), 3),
+      caption = paste0("Out-of-sample performance: mean over ", R_reps,
+                       " repeats of ", K, "-fold cross-validation"))
+
+# For comparison: the same metrics on the data the model was fitted to
+apparent <- rbind(
+  "Final model (in-sample)" = metrics_fn(y_i, predict(m_explore, type = "probs"))
+)
+kable(round(apparent, 3), caption = "In-sample (apparent) performance, for comparison")
+
+lev <- levels(data$stress_level)
+kable(table(True      = factor(lev[y_i], levels = lev),
+            Predicted = factor(lev[max.col(cv_runs[[1]]$honest, ties.method = "first")], levels = lev)),
+      caption = "Confusion matrix, honest cross-validated predictions (first repeat; rows = True, columns = Predicted)")
+```
+
+How to read it (knitted results):
+
+| | AUC (High) | Log loss | QWK | Accuracy |
+|---|---|---|---|---|
+| Null (class proportions) | 0.46 | 0.876 | 0.00 | 0.644 |
+| **Final model, selection inside CV** | **0.74** | **0.772** | **0.25** | 0.588 |
+| Final model, variables fixed (optimistic) | 0.77 | 0.716 | 0.31 | 0.614 |
+| *Final model, in-sample* | *0.81* | *0.636* | *0.37* | *0.652* |
+
+- **It ranks students by risk reasonably well.** On held-out students
+  the model separates High-stress students from the rest with AUC of
+  about 0.74, well above chance (the null's 0.46 is just noise around
+  0.5). The in-sample 0.81 is optimistic; 0.74 is the honest figure.
+- **Its probabilities improve modestly on guessing.** Log loss falls
+  from 0.876 (null) to 0.772, a real but modest gain.
+- **It does not classify individuals well.** Accuracy (59%) is *below*
+  the 64% obtained by always predicting Moderate. In the first repeat
+  it recovered only 3 of 15 Low and 9 of 32 High students. With Low at
+  11% of the sample, a model like this rarely commits to an extreme
+  category, so it is a tool for understanding which factors go with
+  stress, not for labelling a particular student.
+- **Selection flatters the fit.** The gap between 0.74 (selection
+  inside the folds) and 0.77 (variables fixed from all the data) is the
+  extra optimism from choosing variables on the same data.
+- **Limits.** Cross-validation re-uses the same 132 respondents from one
+  university, so it tests stability within this survey, not performance
+  at another campus or in another year, and with only 15 Low cases the
+  Low-category results are very noisy.
+
+# 7. Summary
+
+Backward elimination from the candidate pool leaves a five-variable
+proportional-odds model: **main transport mode, distance, how often the
+student feels unsafe, sleep quality and workload pressure** (AIC 188.0,
+residual deviance 168.0). The proportional-odds assumption holds
+(Brant omnibus p = .56) and multicollinearity is low (VIFs < 1.7).
+
+- **Robust findings** (selected in over 90% of bootstrap resamples):
+  feeling unsafe (OR 3.25 per step), sleep quality (OR 0.41 per step)
+  and private vehicle vs. bus (OR 0.07).
+- **Weaker findings** (selected in about half of resamples): distance
+  (OR 1.66 per band, p = .045) and workload pressure (OR 0.67,
+  p = .088).
+- **Not retained:** vehicle changes, waiting time and seat
+  availability add little once mode, distance and safety are accounted
+  for.
+- **Predictive value is modest**: cross-validated AUC about 0.74 for
+  High stress, but classification accuracy does not beat always
+  predicting Moderate.
+
+Odds ratios come from a selected model and are probably somewhat
+inflated, so they should be read as direction and rough size.
+
+# References
+
+Agresti, A. (2007). *An Introduction to Categorical Data Analysis* (2nd ed.). Wiley.
+
+Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+
+Harrell, F. E. (2015). *Regression Modeling Strategies* (2nd ed.). Springer.
+
+Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.). Springer.
+
+Stone, M. (1974). Cross-validatory choice and assessment of statistical predictions. *Journal of the Royal Statistical Society: Series B, 36*(2), 111-147.

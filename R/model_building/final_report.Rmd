@@ -1,0 +1,620 @@
+---
+title: "Beyond Travel Time: The Impact of Commuter Friction and Micro-Mobility on Stress among USJ Undergraduates"
+subtitle: "Final Report – STA 330 2.0 Data Analysis and Preparation of Reports (Group 07)"
+author: "Department of Statistics, Faculty of Applied Sciences, University of Sri Jayewardenepura"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+---
+
+```{css, echo = FALSE}
+body, h1, h2, h3, h4, p, li, table, th, td, .toc-content, #TOC {
+  font-family: "Times New Roman", Times, serif;
+}
+body { font-size: 16px; text-align: justify; }
+```
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      dev = "ragg_png", dpi = 200,
+                      fig.width = 7.5, fig.height = 4.3)
+```
+
+```{r packages}
+library(readxl); library(dplyr); library(MASS); library(brant)
+library(car); library(knitr); library(ggplot2)
+```
+
+```{r read-and-recode}
+f <- c("commuter-survey-cleaned.xlsx",
+       file.path("data", "clean", "commuter-survey-cleaned.xlsx"),
+       here::here("data", "clean", "commuter-survey-cleaned.xlsx"))
+data <- read_excel(f[file.exists(f)][1], sheet = "Cleaned data")
+
+data$stress_level <- factor(data$stress_level,
+                            levels = c("Low", "Moderate", "High"), ordered = TRUE)
+data$main_mode <- relevel(factor(data$main_mode), ref = "Bus")
+
+ord <- function(x, lv) as.numeric(factor(x, levels = lv, ordered = TRUE))
+data$distance_num <- ord(data$distance,
+  c("Less than 5 km", "5–14 km", "15–29 km", "30–49 km", "50 km or more"))
+data$vehicle_changes_num <- ord(data$vehicle_changes,
+  c("No change", "1 change", "2 changes", "3 or more changes")) - 1
+wt <- dplyr::recode(data$wait_time, "Over 30 min" = "15+ min", "15–30 min" = "15+ min")
+data$wait_time_num <- ord(wt,
+  c("I don't wait", "Under 5 min", "5–15 min", "15+ min")) - 1
+data$seat <- factor(data$seat, levels = c("Usually stand", "Usually get a seat",
+                                          "Not applicable (walk / bicycle)"))
+data$sleep_quality_num <- ord(data$sleep_quality,
+  c("Very poor", "Poor", "Average", "Good", "Very good")) - 1
+data$workload_pressure_num <- ord(data$workload_pressure,
+  c("Very low", "Low", "Moderate", "High", "Very high")) - 1
+data$feel_unsafe_num <- ord(data$feel_unsafe,
+  c("Never", "Rarely", "Sometimes", "Often")) - 1
+```
+
+# 1. Introduction
+
+Most Sri Lankan undergraduates travel to university every day by bus,
+train, three-wheeler, private vehicle or on foot. Two trips of the same
+length can feel very different: a 45-minute ride with a seat is easy,
+while a 45-minute trip with vehicle changes, a late bus and standing all
+the way is tiring. We call these hassles *commuter friction*.
+
+Studies abroad show that unpredictable journeys and changes of vehicle
+increase commuter stress (Evans, Wener & Phillips, 2002; Wener et al.,
+2003). In Sri Lanka, transport studies have mainly measured passenger
+satisfaction (Chandrakumara, 2014) and student-stress studies have
+mainly looked at academic causes (Praveeni & Herath, 2020). No local
+study has examined how the travel itself relates to the stress students
+feel when they arrive at university. This study addresses that gap.
+
+Arrival stress is measured with the affective items of the Satisfaction
+with Travel Scale (STS; Olsson et al., 2011), a validated instrument that
+captures how relaxed or stressed, confident or worried, and calm or
+hurried a person feels after a trip.
+
+# 2. Key Terms
+
+* **Micro-mobility:** the short connecting parts of a trip, such as the
+  walk to the main road or the three-wheeler ride from the bus stand to
+  campus (the "first mile" and "last mile").
+* **Commuter friction:** hassles that make a trip harder: delays, crowding,
+  changing vehicles, insecurity and discomfort.
+* **Commuter stress:** the acute affective state a student experiences on
+  arrival at campus, measured on three STS bipolar dimensions: stress /
+  relaxation, worry / confidence and hurry / calmness (Olsson et al., 2011).
+
+# 3. Research Question and Objectives
+
+**Main question:** Is the stress USJ students feel on arrival related to
+commuter friction, and not only to how far they travel?
+
+**Objectives**
+
+1. To describe how students travel to USJ (distance, transport mode and
+   number of vehicle changes).
+2. To examine how arrival stress level relates to transport mode,
+   distance, vehicle changes, waiting and delays, seat availability and
+   feeling unsafe, while accounting for sleep quality and workload.
+3. To suggest practical ways to reduce travel stress for students.
+
+# 4. Methodology
+
+## 4.1 Data
+
+A one-time questionnaire survey (primary data) of USJ undergraduates who
+travel to campus regularly, administered through a web-based questionnaire. Participation
+was voluntary and anonymous. After cleaning, **`r nrow(data)`
+respondents** were available for analysis. This is smaller than the 250
+planned, which limits statistical power (Section 9).
+
+## 4.2 Response variable
+
+Commuter stress level is derived from the three STS items (C1
+Relaxed–Stressed, C2 Confident–Worried, C3 Calm–Hurried), averaged into a
+stress score and grouped into three ordered categories:
+**Low** (n = `r sum(data$stress_level == "Low")`), **Moderate**
+(n = `r sum(data$stress_level == "Moderate")`) and **High**
+(n = `r sum(data$stress_level == "High")`). The three items are internally
+consistent (Cronbach's α = 0.845).
+
+## 4.3 Candidate predictors
+
+| Group | Variable (coding used in the model) |
+|---|---|
+| Travel mode | Main transport mode (Bus = reference; Private vehicle, Three-wheeler / ride-hail, Train, Walk or bicycle) |
+| Friction | Distance band (1–5); number of vehicle changes (0–3); waiting time (0–3); seat availability (stand / seat / not applicable); how often the student feels unsafe (Never–Often, 0–3) |
+| Control covariates | Sleep quality last night (0–4); academic workload pressure that day (0–4) |
+
+Ordinal predictors were entered as equally spaced scores, which gives one
+interpretable "per step" effect for each and avoids estimating many
+parameters from only `r nrow(data)` respondents. Waiting times over 15
+minutes were combined into one category because they were reported by
+very few students. Variables that duplicate one another (trip time,
+which is strongly correlated with distance; access and egress mode;
+number of late arrivals) or that are mostly missing or demographic were
+not entered.
+
+## 4.4 Statistical method
+
+**Ordinal (proportional-odds) logistic regression** was used because the
+response is ordered (Low < Moderate < High; McCullagh, 1980; Agresti,
+2007). The model estimates how each factor changes the odds of being in a
+*higher* stress category, and it uses the full ordering rather than
+collapsing it. For each predictor, `exp(coefficient)` is the **odds
+ratio (OR)** for being in a higher stress category: OR > 1 means more
+stress, OR < 1 means less.
+
+**Variable selection.** Because the study had no strong prior theory
+about which friction factors matter most in this setting, the predictors were
+chosen by a stepwise search of the candidates (Agresti, 2007, Section 5.1). Starting from all
+eight candidates, the variable whose removal had the largest likelihood-ratio
+(LR) test *p*-value was dropped, one whole variable at a time, until every
+remaining variable had *p* < 0.10. LR tests were used in preference to
+Wald tests because some categories contain very few "Low" respondents.
+
+**Checks and validation.**
+
+* *Proportional-odds assumption:* Brant test (Brant, 1990).
+* *Multicollinearity:* variance inflation factors.
+* *Stability of the selection:* 200 bootstrap resamples, recording how
+  often each variable is selected (Efron & Tibshirani, 1993).
+* *Performance on new respondents:* repeated 10-fold cross-validation
+  (Stone, 1974; Hastie, Tibshirani & Friedman, 2009), with the whole
+  variable-selection step repeated inside every training fold so that
+  held-out students never influence which variables are chosen.
+
+Analysis was done in R (MASS, brant, car).
+
+# 5. Descriptive Results
+
+```{r desc-mode}
+tab <- table(Mode = data$main_mode, Stress = data$stress_level)
+kable(cbind(tab, N = rowSums(tab),
+            `% High` = round(100 * tab[, "High"] / rowSums(tab), 0)),
+      caption = "Stress level by main transport mode (counts)")
+```
+
+Most students travel by bus (`r sum(data$main_mode == "Bus")` of
+`r nrow(data)`), followed by private vehicle
+(`r sum(grepl("Private", data$main_mode))`) and walking or cycling
+(`r sum(grepl("Walk", data$main_mode))`). About one in three bus
+riders (33%) arrive highly stressed, compared with 7% of private-vehicle
+users and 6% of those who walk or cycle. Only 6 students use the train,
+so train results are very imprecise.
+
+```{r desc-unsafe}
+tab2 <- table(`Feels unsafe` = factor(data$feel_unsafe,
+              levels = c("Never", "Rarely", "Sometimes", "Often")),
+              Stress = data$stress_level)
+kable(cbind(tab2, N = rowSums(tab2),
+            `% High` = round(100 * tab2[, "High"] / rowSums(tab2), 0)),
+      caption = "Stress level by how often the student feels unsafe on the commute")
+```
+
+The share of highly stressed students rises steadily with how often a
+student feels unsafe, from 6% among those who never feel unsafe to 56%
+among those who often do.
+
+# 6. Model Building and Results
+
+```{r fit-fns}
+fit_ord <- function(vars, dat = data) {
+  f_call   <- str2lang(paste("stress_level ~", paste(vars, collapse = " + ")))
+  dat_expr <- substitute(dat)
+  eval(bquote(suppressWarnings(MASS::polr(.(f_call), data = .(dat_expr), Hess = TRUE))),
+       envir = parent.frame())
+}
+all_vars <- c("main_mode", "distance_num", "vehicle_changes_num",
+              "wait_time_num", "seat", "sleep_quality_num",
+              "workload_pressure_num", "feel_unsafe_num")
+
+select_backward <- function(dat, verbose = FALSE) {
+  cur <- all_vars
+  m <- fit_ord(cur, dat)
+  repeat {
+    if (length(cur) <= 3) break
+    p <- sapply(cur, function(v)
+      anova(m, fit_ord(setdiff(cur, v), dat))$`Pr(Chi)`[2])
+    if (verbose) print(round(p, 3))
+    if (all(is.na(p)) || max(p, na.rm = TRUE) < 0.10) break
+    drop <- names(which.max(p))
+    if (verbose) cat("Dropping:", drop, "\n")
+    cur <- setdiff(cur, drop)
+    m <- fit_ord(cur, dat)
+  }
+  cur
+}
+```
+
+## 6.1 Variable selection
+
+```{r selection}
+sel_vars <- select_backward(data)
+dropped <- setdiff(all_vars, sel_vars)
+pretty <- c(main_mode = "main transport mode", distance_num = "distance",
+            vehicle_changes_num = "number of vehicle changes",
+            wait_time_num = "waiting time", seat = "seat availability",
+            sleep_quality_num = "sleep quality",
+            workload_pressure_num = "workload pressure",
+            feel_unsafe_num = "feeling unsafe")
+```
+
+Backward elimination removed **`r paste(pretty[dropped], collapse = ", ")`**
+(each had LR *p* > 0.35 once the other variables were in the model). The
+final model keeps **`r paste(pretty[sel_vars], collapse = ", ")`**.
+
+## 6.2 The final model
+
+```{r final-model}
+m <- fit_ord(sel_vars)
+coefs <- coef(summary(m))[seq_along(coef(m)), , drop = FALSE]
+pval  <- 2 * pnorm(abs(coefs[, "t value"]), lower.tail = FALSE)
+ci    <- suppressMessages(confint(m))
+orci  <- data.frame(OR = exp(coef(m)), Lower = exp(ci[, 1]),
+                    Upper = exp(ci[, 2]), `p (Wald)` = pval,
+                    check.names = FALSE)
+rn <- rownames(orci)
+rn <- sub("^main_mode", "Mode vs bus: ", rn)
+rn <- sub("^distance_num$", "Distance (per band)", rn)
+rn <- sub("^feel_unsafe_num$", "Feeling unsafe (per step)", rn)
+rn <- sub("^sleep_quality_num$", "Sleep quality (per step)", rn)
+rn <- sub("^workload_pressure_num$", "Workload pressure (per step)", rn)
+rownames(orci) <- rn
+kable(round(orci, 3), caption = "Odds ratios for being in a higher stress category (95% CI)")
+```
+
+```{r lr-tests}
+lr <- drop1(m, test = "Chisq")
+lr_tab <- data.frame(Variable = pretty[rownames(lr)[-1]],
+                     df = lr$Df[-1], `LR chi-square` = round(lr$LRT[-1], 2),
+                     `p-value` = signif(lr$`Pr(>Chi)`[-1], 3),
+                     check.names = FALSE)
+kable(lr_tab, row.names = FALSE,
+      caption = "Likelihood-ratio test for each variable (whole-variable test)")
+```
+
+Model fit: residual deviance `r round(deviance(m), 1)`, AIC
+`r round(AIC(m), 1)`. Variance inflation factors are all below 1.7, so
+the predictors are not seriously collinear. The Brant test finds no
+violation of the proportional-odds assumption (omnibus
+χ² = 6.75, df = 8, *p* = 0.56) and no individual variable is flagged.
+
+## 6.3 What the results mean in practice
+
+```{r prob-plots, fig.height = 3.8}
+mk <- function(...) {
+  base <- data.frame(main_mode = factor("Bus", levels = levels(data$main_mode)),
+                     distance_num = mean(data$distance_num),
+                     feel_unsafe_num = mean(data$feel_unsafe_num),
+                     sleep_quality_num = mean(data$sleep_quality_num),
+                     workload_pressure_num = mean(data$workload_pressure_num))
+  mod <- list(...); for (n in names(mod)) base[[n]] <- NULL
+  merge(base, as.data.frame(mod))
+}
+p1 <- mk(feel_unsafe_num = 0:3)
+p1$P_High <- predict(m, p1, type = "probs")[, "High"]
+p1$x <- factor(c("Never", "Rarely", "Sometimes", "Often")[p1$feel_unsafe_num + 1],
+               levels = c("Never", "Rarely", "Sometimes", "Often"))
+g1 <- ggplot(p1, aes(x, P_High, group = 1)) + geom_line() + geom_point(size = 2.5) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "How often the student feels unsafe on the commute",
+       y = "Predicted probability of High stress",
+       title = "Feeling unsafe and High stress (bus rider, average sleep, distance, workload)") +
+  theme_minimal(base_family = "serif")
+print(g1)
+
+p2 <- mk(sleep_quality_num = 0:4)
+p2$P_High <- predict(m, p2, type = "probs")[, "High"]
+p2$x <- factor(c("Very poor", "Poor", "Average", "Good", "Very good")[p2$sleep_quality_num + 1],
+               levels = c("Very poor", "Poor", "Average", "Good", "Very good"))
+g2 <- ggplot(p2, aes(x, P_High, group = 1)) + geom_line() + geom_point(size = 2.5) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Sleep quality last night", y = "Predicted probability of High stress",
+       title = "Sleep and High stress (bus rider, average safety, distance, workload)") +
+  theme_minimal(base_family = "serif")
+print(g2)
+```
+
+The odds ratios above are the main findings. In plain language:
+
+* **Feeling unsafe is the strongest friction factor.** Each step up the
+  scale (Never → Rarely → Sometimes → Often) multiplies the odds of
+  higher arrival stress by about **3.3** (95% CI 2.0–5.7; *p* < 0.001).
+  For an otherwise typical bus rider the predicted chance of High stress
+  rises from about 7% among those who never feel unsafe to
+  about 70% among those who often do (figure above). Stress on the
+  way in is therefore as much about *security* as about time and distance. The
+  survey did not ask *why* students feel unsafe (plausible sources are
+  poorly lit stops, harassment, reckless driving or crowded vehicles), so
+  a follow-up should ask directly.
+* **Sleep matters.** Each step of better sleep cuts the odds of higher
+  stress by about **59%** (OR 0.41, CI 0.25–0.66; *p* < 0.001). A student
+  who slept very poorly has a much higher chance of
+  arriving highly stressed (about 66% for an otherwise typical bus rider, against about 5% after very good sleep), whatever the trip was like.
+* **Mode of transport matters.** Compared with bus riders, students who
+  travel by private vehicle have far lower odds of higher stress
+  (OR 0.07, CI 0.02–0.23). Students who walk or cycle, use the train or
+  take a three-wheeler do not differ clearly from bus riders: their
+  confidence intervals are wide and include 1. The bus, with its
+  crowding, waiting and exposure, is the stressful mode; it is not that
+  public transport as such is worse.
+* **Distance has a modest effect.** Each step up in distance band raises
+  the odds of higher stress by about **66%** (OR 1.66, CI 1.01–2.75;
+  *p* = 0.045). This is borderline, and it is weaker than the effect of
+  feeling unsafe or the mode used. Distance alone does not explain
+  stress: the *conditions* of the trip do.
+* **Workload pressure** shows a weak, borderline association
+  (OR 0.67, *p* = 0.088) in the opposite direction to what might be
+  expected (higher workload, lower stress). This is not statistically
+  convincing and should not be over-interpreted.
+* **Vehicle changes, waiting time and seat availability** did not add
+  anything once safety, sleep, mode and distance were accounted for.
+  This does not prove they are unimportant: they are strongly linked to
+  mode and distance (for example, vehicle changes and waiting are largely
+  features of bus and train trips), so their effects are largely
+  already captured by those variables.
+
+## 6.4 How reliable is the selection? (bootstrap)
+
+```{r bootstrap, cache = TRUE}
+set.seed(2026)
+B <- 200
+picked <- replicate(B, {
+  d <- data[sample(nrow(data), replace = TRUE), ]
+  if (length(unique(d$stress_level)) < 3) return(rep(NA, length(all_vars)))
+  out <- tryCatch(select_backward(d), error = function(e) NULL)
+  if (is.null(out)) rep(NA, length(all_vars)) else all_vars %in% out
+})
+picked <- picked[, !apply(is.na(picked), 2, any), drop = FALSE]
+boot_tab <- data.frame(Variable = pretty[all_vars],
+                       `% of resamples selected` = round(100 * rowMeans(picked), 0),
+                       check.names = FALSE)
+kable(boot_tab[order(-boot_tab[[2]]), ], row.names = FALSE,
+      caption = paste0("How often each candidate variable was selected (", ncol(picked), " bootstrap resamples that could be fitted)"))
+```
+
+Feeling unsafe, sleep quality and transport mode were selected in the
+great majority of resamples, so these three findings are the most robust.
+Distance and workload pressure were selected in only about half of the
+resamples, so they are much less certain. Because the variables were
+chosen from the same data used to estimate the effects, the odds ratios
+(especially the very small one for private vehicles) are probably
+somewhat exaggerated; they should be read as indicating direction and
+rough size, not exact values.
+
+## 6.5 Performance on new respondents (cross-validation)
+
+An in-sample fit always looks flattering, so the model was also tested
+on students it had not been built on. The 132 respondents were divided
+into 10 groups (stratified so each group contains Low, Moderate and High
+students). Each group in turn was set aside, the full procedure
+(variable selection and model fitting) was run on the remaining nine,
+and the set-aside students were predicted. This was repeated for 5
+different random splits, and the results averaged.
+
+```{r cv, cache = TRUE}
+set.seed(7)
+R_reps <- 5; K <- 10
+y_i <- as.integer(data$stress_level)
+
+auc_fn <- function(score, pos) {
+  r <- rank(score); n1 <- sum(pos); n0 <- length(pos) - n1
+  (sum(r[pos == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+qwk_fn <- function(y, p) {
+  O <- table(factor(y, 1:3), factor(p, 1:3))
+  W <- outer(1:3, 1:3, function(i, j) (i - j)^2) / 4
+  E <- outer(rowSums(O), colSums(O)) / sum(O)
+  1 - sum(W * O) / sum(W * E)
+}
+metrics_fn <- function(y, P) {
+  pred <- max.col(P, ties.method = "first")
+  c(`AUC (High vs not)` = auc_fn(P[, 3], as.integer(y == 3)),
+    `Log loss`          = -mean(log(pmax(P[cbind(seq_along(y), y)], 1e-9))),
+    `Weighted kappa`    = qwk_fn(y, pred),
+    Accuracy            = mean(pred == y))
+}
+make_folds <- function(y, K) {
+  f <- integer(length(y))
+  for (cl in unique(y)) {
+    ids <- sample(which(y == cl)); f[ids] <- rep_len(sample(K), length(ids))
+  }
+  f
+}
+runs <- lapply(seq_len(R_reps), function(r) {
+  folds <- make_folds(y_i, K)
+  Pn <- Pm <- matrix(NA_real_, nrow(data), 3)
+  for (k in seq_len(K)) {
+    te <- which(folds == k); tr <- which(folds != k)
+    Pn[te, ] <- matrix(prop.table(table(factor(y_i[tr], 1:3))),
+                       nrow = length(te), ncol = 3, byrow = TRUE)
+    mk_ <- fit_ord(select_backward(data[tr, ]), data[tr, ])
+    Pm[te, ] <- suppressWarnings(predict(mk_, newdata = data[te, ], type = "probs"))
+  }
+  list(null = metrics_fn(y_i, Pn), model = metrics_fn(y_i, Pm), P = Pm)
+})
+cv_tab <- rbind(
+  `Guessing from class proportions` = Reduce(`+`, lapply(runs, `[[`, "null")) / R_reps,
+  `Final model, cross-validated`    = Reduce(`+`, lapply(runs, `[[`, "model")) / R_reps,
+  `Final model, in-sample`          = metrics_fn(y_i, predict(m, type = "probs")))
+kable(round(cv_tab, 3),
+      caption = "Predictive performance (cross-validation averaged over 5 repeats)")
+lev <- levels(data$stress_level)
+kable(table(True = factor(lev[y_i], levels = lev),
+            Predicted = factor(lev[max.col(runs[[1]]$P, ties.method = "first")], levels = lev)),
+      caption = "Confusion matrix of cross-validated predictions (first repeat)")
+```
+
+How to read the measures:
+
+* **AUC (High vs not)** is the chance that a randomly chosen
+  highly-stressed student is given a higher predicted risk than a
+  randomly chosen other student. 0.5 is a coin toss and 1 is perfect.
+* **Log loss** scores the predicted probabilities; lower is better.
+* **Weighted kappa** measures agreement between predicted and actual
+  stress level, penalising a Low-versus-High mistake more than
+  Low-versus-Moderate; 0 is chance-level agreement.
+* **Accuracy** is the share classified correctly. It is shown for
+  completeness but is misleading here because 64% of students are
+  Moderate, so always answering "Moderate" is already 64% accurate.
+
+**Conclusion on prediction.** On new students the model ranks risk of
+High stress reasonably well (cross-validated AUC about 0.74, against
+0.81 in-sample) and gives better probabilities than guessing (log loss
+0.77 against 0.88). It is less successful at assigning an individual
+student to a category: its accuracy (about 59%) does not beat always
+predicting Moderate, and it identifies very few Low-stress students
+(only 15 in the sample). The model is therefore best used to understand
+*which factors go with stress*, not to label individual students.
+
+# 7. Discussion
+
+The picture that emerges is that arrival stress among USJ students has
+less to do with raw distance and more to do with the *conditions* of the
+journey and the state the student starts in:
+
+1. **How safe the trip feels** is the clearest and strongest correlate of
+   arrival stress.
+2. **The mode of travel** matters, mainly because of the contrast between
+   bus riders and students who travel by private vehicle.
+3. **Sleep** shifts stress levels substantially regardless of the trip.
+4. **Distance** adds a smaller, borderline contribution.
+
+This supports the study's central idea that stress cannot be understood
+from travel time or distance alone (Evans, Wener & Phillips, 2002; Wener
+et al., 2003). The findings are also consistent with the view of the STS
+framework (Olsson et al., 2011) that arrival affect reflects both the
+trip and the person's state at the start of it.
+
+Two cautions apply. First, this is a cross-sectional survey, so the results
+show *association*, not cause: a stressed or anxious student may also be
+more likely to report feeling unsafe. Second, the model was found by
+searching a pool of candidate variables in this one dataset, so the
+results should be treated as well-supported leads that a larger, planned
+follow-up study should confirm, rather than as final proof.
+
+# 8. Practical Recommendations
+
+* **Make bus journeys feel safer.** Because feeling unsafe is the
+  strongest correlate of stress, improvements to lighting and safety at
+  bus stops and the walks to them, safer boarding points near the
+  university, and better conduct on buses are likely to help more than
+  small time savings.
+* **Focus on bus riders.** They are by far the largest group and the most
+  often highly stressed. Better timetables and reliability, extra
+  services at peak times and shaded, sheltered waiting areas near
+  campus are the most relevant measures.
+* **Shared three-wheeler points and safer last-mile links** near stations
+  and bus stands could reduce the stress of the first and last mile for
+  students without a private vehicle.
+* **Support students' wellbeing before the journey.** Since poor sleep
+  is strongly linked to arrival stress, the university could consider
+  later start times for early lectures where possible and wellbeing
+  messaging on sleep during exam periods.
+* **Longer-distance commuters** (30 km and beyond) may need particular
+  attention, such as flexible timetabling, as distance showed a modest
+  independent association with stress.
+
+# 9. Limitations
+
+* **Sample size.** Only 132 of the planned 250 students responded, and
+  only 15 were Low-stress. This limits power, makes estimates for small
+  groups imprecise (train users, n = 6; Low stress; very long distances)
+  and made variable selection less stable.
+* **Single university and self-reported answers.** Results may not
+  generalise to other universities and are subject to reporting bias.
+* **Cross-sectional design.** Association, not causation, can be shown.
+* **Data-driven variable selection.** Selecting variables and estimating
+  effects on the same data makes effect sizes optimistic and *p*-values
+  somewhat too small (Agresti, 2007, Section 5.1; Harrell, 2015). The
+  bootstrap and cross-validation checks above were included to measure
+  this, and show that only some findings (safety, sleep and mode) are
+  stable.
+* **Coding choices.** Ordinal predictors were scored as equally spaced
+  steps, and sparse categories were combined.
+
+# 10. Conclusion
+
+Among USJ undergraduates, how stressed a student feels on arrival is
+associated with **how safe the journey feels, how much sleep they had,
+whether they travel by bus rather than private vehicle, and, to a lesser
+extent, how far they travel**. Vehicle changes, waiting time and seat
+availability did not provide additional explanatory value once these were
+considered. The final ordinal logistic model fits the data well, satisfies
+the proportional-odds assumption, and ranks students by risk of High
+stress with moderate success on unseen data (AUC about 0.74), though it
+is not accurate enough to classify individual students. The findings
+point to safer, more reliable bus travel and support for students' sleep
+as the most promising targets for reducing commuter stress, and they
+provide well-defined questions for a larger follow-up study.
+
+# Appendix: exported tables and figures
+
+```{r export, echo = FALSE}
+# Writes every table in this report to output/tables/model_building
+# (one Excel workbook with a sheet per table) and figures to
+# output/figures/model_building (two PNG files).
+tab_dir <- here::here("output", "tables", "model_building")
+fig_dir <- here::here("output", "figures", "model_building")
+dir.create(tab_dir, showWarnings = FALSE, recursive = TRUE)
+dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
+
+pct_table <- function(tab) {
+  df <- as.data.frame.matrix(tab)
+  df <- cbind(Group = rownames(df), df, N = rowSums(tab),
+              `% High` = round(100 * tab[, "High"] / rowSums(tab), 0))
+  rownames(df) <- NULL; df
+}
+cm <- table(True = factor(lev[y_i], levels = lev),
+            Predicted = factor(lev[max.col(runs[[1]]$P, ties.method = "first")], levels = lev))
+sheets <- list(
+  `1 Stress by mode`   = pct_table(table(data$main_mode, data$stress_level)),
+  `2 Stress by safety` = pct_table(table(factor(data$feel_unsafe,
+                           levels = c("Never", "Rarely", "Sometimes", "Often")), data$stress_level)),
+  `3 Odds ratios`      = cbind(Term = rownames(orci), round(orci, 4)),
+  `4 LR tests`         = lr_tab,
+  `5 Bootstrap`        = boot_tab[order(-boot_tab[[2]]), ],
+  `6 Cross-validation` = cbind(Model = rownames(cv_tab), round(as.data.frame(cv_tab), 3)),
+  `7 Confusion matrix` = cbind(True = rownames(cm), as.data.frame.matrix(cm)))
+rownames(sheets[[3]]) <- NULL
+writexl::write_xlsx(sheets, file.path(tab_dir, "report_tables.xlsx"))
+ggsave(file.path(fig_dir, "fig_feel_unsafe.png"), g1, width = 7.5, height = 4, dpi = 300)
+ggsave(file.path(fig_dir, "fig_sleep.png"), g2, width = 7.5, height = 4, dpi = 300)
+```
+
+All tables in this report were saved to
+`output/tables/model_building/report_tables.xlsx`, and the two PNG
+figures were saved to `output/figures/model_building/`.
+
+# References
+
+Agresti, A. (2007). *An Introduction to Categorical Data Analysis* (2nd ed.). Wiley.
+
+Brant, R. (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. *Biometrics, 46*(4), 1171–1178.
+
+Chandrakumara, D. P. S. (2014). Urban dwellers' satisfaction on public bus passenger transport in Sri Lanka. *Asian Journal of Empirical Research, 4*(11), 514–525.
+
+Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+
+Evans, G. W., Wener, R. E., & Phillips, D. (2002). The morning rush hour: Predictability and commuter stress. *Environment and Behavior, 34*(4), 521–530.
+
+Harrell, F. E. (2015). *Regression Modeling Strategies* (2nd ed.). Springer.
+
+Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.). Springer.
+
+McCullagh, P. (1980). Regression models for ordinal data. *Journal of the Royal Statistical Society: Series B, 42*(2), 109–142.
+
+Olsson, L. E., Gärling, T., Ettema, D., Friman, M., & Fujii, S. (2011). Happiness and satisfaction with work commute. *Social Indicators Research, 105*(1), 105–120.
+
+Praveeni, S. M. N., & Herath, H. M. A. J. (2020). Perceived academic stress among university undergraduates in Sri Lanka. *Wayamba Journal of Management, 11*(1).
+
+Stone, M. (1974). Cross-validatory choice and assessment of statistical predictions. *Journal of the Royal Statistical Society: Series B, 36*(2), 111–147.
+
+Venables, W. N., & Ripley, B. D. (2002). *Modern Applied Statistics with S* (4th ed.). Springer.
+
+Wener, R. E., Evans, G. W., Phillips, D., & Nadler, N. (2003). Running for the 7:45: The effects of public transit improvements on commuter stress. *Transportation, 30*, 203–220.
