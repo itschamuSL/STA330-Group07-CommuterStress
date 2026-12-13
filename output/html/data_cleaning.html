@@ -11,7 +11,7 @@
 
 <meta name="author" content="Group Project – Data Analysis and Preparation of Reports" />
 
-<meta name="date" content="2026-12-11" />
+<meta name="date" content="2026-12-14" />
 
 <title>Commuter Friction Survey – Data Cleaning</title>
 
@@ -354,7 +354,7 @@ display: none;
 Cleaning</h1>
 <h4 class="author">Group Project – Data Analysis and Preparation of
 Reports</h4>
-<h4 class="date">2026-12-11</h4>
+<h4 class="date">2026-12-14</h4>
 
 </div>
 
@@ -646,9 +646,12 @@ cat(
 )</code></pre>
 <pre><code>## Walking/cycling respondents selecting another seating response: 0</code></pre>
 <pre class="r"><code># Display the potentially inconsistent responses with journey context
+# (dplyr:: prefix needed here - plain select() is being resolved to a
+# different package&#39;s select() in this session, same reason the column
+# removal step below already uses dplyr::select explicitly)
 print(
   b6_review %&gt;%
-    select(
+    dplyr::select(
       ID,
       all_of(b2),
       starts_with(&quot;B4 &quot;),
@@ -657,28 +660,28 @@ print(
     )
 )</code></pre>
 <pre><code>## # A tibble: 20 × 5
-##    ID             B2 Main transport mo…¹ B4 How do you get fr…²
-##    &lt;chr&gt;          &lt;chr&gt;                  &lt;chr&gt;                 
-##  1 1dZgTPKH8f1tm… Private vehicle (own,… Dropped by someone    
-##  2 1fQs1apvy1ARg… Private vehicle (own,… None / Direct access …
-##  3 kH66Ei41tJR6X… Three-wheeler / PickM… None / Direct access …
-##  4 nLWXg81M2Q8Fc… Three-wheeler / PickM… None / Direct access …
-##  5 MCMLutXgXmTrH… Train                  Bus                   
-##  6 Usu1HjKMBsWQ6… Three-wheeler / PickM… Three-wheeler         
-##  7 Ijufp2Eq1L5oU… Bus                    Dropped by someone    
-##  8 cTTjIT4U45xtp… Private vehicle (own,… None / Direct access …
-##  9 7ava5uOP5p4VJ… Private vehicle (own,… Walk                  
-## 10 aLjzDwKtXlSQV… Private vehicle (own,… None / Direct access …
-## 11 jsUOWER0qxwfk… Private vehicle (own,… None / Direct access …
-## 12 v29mo9WMBlJ0L… Private vehicle (own,… Dropped by someone    
-## 13 KVU3rFAcMTNoS… Private vehicle (own,… None / Direct access …
-## 14 Uhnd8H6A5bxvy… Private vehicle (own,… None / Direct access …
-## 15 ci7TnrkXKhFXB… Private vehicle (own,… None / Direct access …
-## 16 JLIDbxnhmZ0Qt… Private vehicle (own,… None / Direct access …
-## 17 FsATSzKM6mZLc… Private vehicle (own,… None / Direct access …
-## 18 6yU3ZT14XoOj0… Private vehicle (own,… None / Direct access …
-## 19 a4QWKbzp646xC… Private vehicle (own,… None / Direct access …
-## 20 oqEoO2EPO4H1G… Private vehicle (own,… None / Direct access …
+##    ID                 B2 Main transport mo…¹ B4 How do you get fr…²
+##    &lt;chr&gt;              &lt;chr&gt;                  &lt;chr&gt;                 
+##  1 1dZgTPKH8f1tmLGyu… Private vehicle (own,… Dropped by someone    
+##  2 1fQs1apvy1ARggFdt… Private vehicle (own,… None / Direct access …
+##  3 kH66Ei41tJR6X73P2… Three-wheeler / PickM… None / Direct access …
+##  4 nLWXg81M2Q8FczpSJ… Three-wheeler / PickM… None / Direct access …
+##  5 MCMLutXgXmTrHZhX0… Train                  Bus                   
+##  6 Usu1HjKMBsWQ6BEe7… Three-wheeler / PickM… Three-wheeler         
+##  7 Ijufp2Eq1L5oUfVws… Bus                    Dropped by someone    
+##  8 cTTjIT4U45xtpCTvG… Private vehicle (own,… None / Direct access …
+##  9 7ava5uOP5p4VJdkJX… Private vehicle (own,… Walk                  
+## 10 aLjzDwKtXlSQVO375… Private vehicle (own,… None / Direct access …
+## 11 jsUOWER0qxwfkH4pR… Private vehicle (own,… None / Direct access …
+## 12 v29mo9WMBlJ0LBCGU… Private vehicle (own,… Dropped by someone    
+## 13 KVU3rFAcMTNoSIRld… Private vehicle (own,… None / Direct access …
+## 14 Uhnd8H6A5bxvyJ8Ha… Private vehicle (own,… None / Direct access …
+## 15 ci7TnrkXKhFXBhWo6… Private vehicle (own,… None / Direct access …
+## 16 JLIDbxnhmZ0QtxybD… Private vehicle (own,… None / Direct access …
+## 17 FsATSzKM6mZLcER2C… Private vehicle (own,… None / Direct access …
+## 18 6yU3ZT14XoOj07srW… Private vehicle (own,… None / Direct access …
+## 19 a4QWKbzp646xCWs0Z… Private vehicle (own,… None / Direct access …
+## 20 oqEoO2EPO4H1GMeGv… Private vehicle (own,… None / Direct access …
 ## # ℹ abbreviated names: ¹​`B2 Main transport mode`,
 ## #   ²​`B4 How do you get from where you stay to your main vehicle?`
 ## # ℹ 2 more variables:
@@ -686,7 +689,7 @@ print(
 ## #   `B6 During the journey, do you usually get a seat?` &lt;chr&gt;</code></pre>
 <pre class="r"><code>print(
   b6_walk_review %&gt;%
-    select(
+    dplyr::select(
       ID,
       all_of(b2),
       all_of(b6)
@@ -1490,18 +1493,14 @@ variable_key &lt;- rbind(
 
 # Check the resulting column names
 names(data)</code></pre>
-<pre><code>##  [1] &quot;days_per_week&quot;     &quot;faculty&quot;          
-##  [3] &quot;study_year&quot;        &quot;gender&quot;           
-##  [5] &quot;residence&quot;         &quot;distance&quot;         
-##  [7] &quot;main_mode&quot;         &quot;vehicle_changes&quot;  
-##  [9] &quot;access_mode&quot;       &quot;egress_mode&quot;      
-## [11] &quot;seat&quot;              &quot;late_arrivals&quot;    
-## [13] &quot;trip_time&quot;         &quot;wait_time&quot;        
-## [15] &quot;departure_time&quot;    &quot;travel_budget&quot;    
-## [17] &quot;feel_unsafe&quot;       &quot;stressed_relaxed&quot; 
-## [19] &quot;worried_confident&quot; &quot;hurried_calm&quot;     
-## [21] &quot;stress_these_days&quot; &quot;sleep_quality&quot;    
-## [23] &quot;workload_pressure&quot; &quot;crowding&quot;         
+<pre><code>##  [1] &quot;days_per_week&quot;     &quot;faculty&quot;           &quot;study_year&quot;       
+##  [4] &quot;gender&quot;            &quot;residence&quot;         &quot;distance&quot;         
+##  [7] &quot;main_mode&quot;         &quot;vehicle_changes&quot;   &quot;access_mode&quot;      
+## [10] &quot;egress_mode&quot;       &quot;seat&quot;              &quot;late_arrivals&quot;    
+## [13] &quot;trip_time&quot;         &quot;wait_time&quot;         &quot;departure_time&quot;   
+## [16] &quot;travel_budget&quot;     &quot;feel_unsafe&quot;       &quot;stressed_relaxed&quot; 
+## [19] &quot;worried_confident&quot; &quot;hurried_calm&quot;      &quot;stress_these_days&quot;
+## [22] &quot;sleep_quality&quot;     &quot;workload_pressure&quot; &quot;crowding&quot;         
 ## [25] &quot;weather_impact&quot;    &quot;faculty_grouped&quot;</code></pre>
 <pre class="r"><code>kable(variable_key, caption = &quot;Variable key&quot;)</code></pre>
 <table>
@@ -1786,9 +1785,202 @@ summary(data$stress_score)</code></pre>
 </tbody>
 </table>
 </div>
+<div id="seat-availability-a-cleaned-version-for-h5-seat_clean" class="section level2">
+<h2>9. Seat availability: a cleaned version for H5
+(<code>seat_clean</code>)</h2>
+<p>Section 2.1 above already surfaced the problem:
+<code>b6_review</code> showed non-walking/cycling respondents selecting
+“Not applicable (walk / bicycle)” anyway. That table is reproduced here
+with the mode breakdown spelled out, because it’s the reason
+<code>seat</code> on its own is not a safe variable to use for testing
+H5 (students who stand vs. students who get a seat).</p>
+<pre class="r"><code>kable(table(main_mode = data$main_mode, seat = data$seat),
+      caption = &quot;Main transport mode x seat (raw pattern, before the fix)&quot;)</code></pre>
+<table>
+<caption>Main transport mode x seat (raw pattern, before the
+fix)</caption>
+<colgroup>
+<col width="40%" />
+<col width="29%" />
+<col width="17%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Not applicable (walk / bicycle)</th>
+<th align="right">Usually get a seat</th>
+<th align="right">Usually stand</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="right">1</td>
+<td align="right">43</td>
+<td align="right">29</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="right">15</td>
+<td align="right">12</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="right">3</td>
+<td align="right">5</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">4</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="right">18</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p>The label names only walk/bicycle, but 15 Private-vehicle respondents
+and 3 Three-wheeler respondents selected it too (the same rows flagged
+by <code>b6_review</code> in Section 2.1) - they clearly used it as
+their closest available answer, not because the option was meant for
+them. That means <code>seat</code> is not cleanly separable from
+<code>main_mode</code>: “stand vs. seat” is really only a meaningful,
+independently-answered question for Bus and Train riders, the two modes
+where almost everyone gave a genuine stand/seat answer rather than “not
+applicable”.</p>
+<p>Not <em>everyone</em> on Bus/Train did, though:
+<code>b6_review</code>’s count of 20 also includes 1 Bus rider and 1
+Train rider who themselves answered “Not applicable” despite riding
+public transport. <code>seat_clean</code> has to treat those two as
+missing as well - they didn’t give a genuine stand/seat answer either,
+regardless of which mode they used.</p>
+<pre class="r"><code>kable(
+  raw %&gt;%
+    filter(.data[[b2]] %in% c(&quot;Bus&quot;, &quot;Train&quot;), .data[[b6]] == not_applicable) %&gt;%
+    dplyr::select(ID, all_of(b2), all_of(b6)),
+  caption = &quot;Bus/Train riders who answered &#39;Not applicable&#39; anyway (part of the 20 above)&quot;
+)</code></pre>
+<table>
+<caption>Bus/Train riders who answered ‘Not applicable’ anyway (part of
+the 20 above)</caption>
+<colgroup>
+<col width="22%" />
+<col width="24%" />
+<col width="53%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">ID</th>
+<th align="left">B2 Main transport mode</th>
+<th align="left">B6 During the journey, do you usually get a seat?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">MCMLutXgXmTrHZhX0FFh</td>
+<td align="left">Train</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+</tr>
+<tr class="even">
+<td align="left">Ijufp2Eq1L5oUfVwsZ2O</td>
+<td align="left">Bus</td>
+<td align="left">Not applicable (walk / bicycle)</td>
+</tr>
+</tbody>
+</table>
+<p><code>seat_clean</code> keeps the stand/seat answer only where it is
+both (a) from a Bus or Train rider and (b) a genuine “stand” or “seat”
+response, and is <code>NA</code> everywhere else (Private vehicle,
+Three-wheeler, Walk/bicycle, and the two Bus/Train respondents just
+shown). This trades sample size for a cleaner, less confounded measure
+of the hypothesis actually being tested. The original <code>seat</code>
+is kept in the data for anyone who wants the full-sample, 3-category
+version instead.</p>
+<pre class="r"><code>data$seat_clean &lt;- case_when(
+  data$main_mode %in% c(&quot;Bus&quot;, &quot;Train&quot;) &amp;
+    data$seat %in% c(&quot;Usually stand&quot;, &quot;Usually get a seat&quot;) ~ data$seat,
+  TRUE ~ NA_character_
+)
+data$seat_clean &lt;- factor(data$seat_clean,
+                           levels = c(&quot;Usually stand&quot;, &quot;Usually get a seat&quot;))
+
+kable(table(main_mode = data$main_mode, seat_clean = data$seat_clean, useNA = &quot;ifany&quot;),
+      caption = &quot;Main transport mode x seat_clean (after the fix)&quot;)</code></pre>
+<table>
+<caption>Main transport mode x seat_clean (after the fix)</caption>
+<colgroup>
+<col width="55%" />
+<col width="17%" />
+<col width="23%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Usually stand</th>
+<th align="right">Usually get a seat</th>
+<th align="right">NA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Bus</td>
+<td align="right">29</td>
+<td align="right">43</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">Private vehicle (own, or dropped by someone)</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">27</td>
+</tr>
+<tr class="odd">
+<td align="left">Three-wheeler / PickMe / Uber</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Train</td>
+<td align="right">4</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">Walk or bicycle</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">18</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># seat_clean should be missing exactly for: non-Bus/Train riders, AND
+# any Bus/Train rider who answered &quot;Not applicable&quot; instead of a genuine
+# stand/seat response (the two rows shown just above)
+should_be_na &lt;- !(data$main_mode %in% c(&quot;Bus&quot;, &quot;Train&quot;)) |
+  !(data$seat %in% c(&quot;Usually stand&quot;, &quot;Usually get a seat&quot;))
+
+stopifnot(
+  all(is.na(data$seat_clean) == should_be_na)
+)
+
+variable_key &lt;- rbind(
+  variable_key,
+  data.frame(variable = &quot;seat_clean&quot;, code = &quot;B6&quot;,
+             question = &quot;Seat availability, restricted to Bus/Train riders (NA for Private vehicle, Three-wheeler, Walk/bicycle, where the question is not genuinely comparable); use this instead of `seat` when testing H5.&quot;)
+)</code></pre>
+</div>
 <div id="final-validation" class="section level2">
-<h2>9. Final validation</h2>
-<pre class="r"><code>## 9. Final validation
+<h2>10. Final validation</h2>
+<pre class="r"><code>## 10. Final validation
 
 # 1. Check column names
 stopifnot(
@@ -1811,7 +2003,8 @@ required_variables &lt;- c(
   &quot;worried_confident&quot;,
   &quot;hurried_calm&quot;,
   &quot;stress_score&quot;,
-  &quot;stress_level&quot;
+  &quot;stress_level&quot;,
+  &quot;seat_clean&quot;
 )
 
 stopifnot(all(required_variables %in% names(data)))
@@ -1920,7 +2113,7 @@ cat(&quot;Unparsed C1 responses:\n&quot;)</code></pre>
 <pre class="r"><code># This is important because a response can be present in the original data but still become NA if score_of() does not recognise its label.</code></pre>
 </div>
 <div id="save-the-cleaned-data" class="section level2">
-<h2>10. Save the cleaned data</h2>
+<h2>11. Save the cleaned data</h2>
 <pre class="r"><code>write_xlsx(list(&quot;Cleaned data&quot; = data, &quot;Variable key&quot; = variable_key),
            here(&quot;data&quot;, &quot;clean&quot;,
            &quot;commuter-survey-cleaned.xlsx&quot;
@@ -1928,11 +2121,11 @@ cat(&quot;Unparsed C1 responses:\n&quot;)</code></pre>
 )</code></pre>
 <p>The cleaned file <strong>commuter-survey-cleaned.xlsx</strong> is
 saved in the same folder as this <code>.Rmd</code> file: 132 respondents
-and 28 variables. It has two sheets: <strong>Cleaned data</strong> and
+and 29 variables. It has two sheets: <strong>Cleaned data</strong> and
 <strong>Variable key</strong>.</p>
 </div>
 <div id="validate-the-exported-workbook" class="section level2">
-<h2>10.1 Validate the exported workbook</h2>
+<h2>11.1 Validate the exported workbook</h2>
 <pre class="r"><code>cleaned_path &lt;- here(
   &quot;data&quot;, &quot;clean&quot;,
   &quot;commuter-survey-cleaned.xlsx&quot;
@@ -1997,12 +2190,25 @@ stopifnot(
   )
 )
 
+# Check that seat_clean round-tripped through the export correctly:
+# non-missing for Bus/Train riders only, same values as in memory
+stopifnot(
+  identical(
+    is.na(saved_data$seat_clean),
+    is.na(as.character(data$seat_clean))
+  ),
+  all(
+    saved_data$seat_clean[!is.na(saved_data$seat_clean)] ==
+      as.character(data$seat_clean)[!is.na(data$seat_clean)]
+  )
+)
+
 cat(&quot;Export validation passed.\n&quot;)</code></pre>
 <pre><code>## Export validation passed.</code></pre>
 <pre class="r"><code>cat(&quot;Rows:&quot;, nrow(saved_data), &quot;\n&quot;)</code></pre>
 <pre><code>## Rows: 132</code></pre>
 <pre class="r"><code>cat(&quot;Columns:&quot;, ncol(saved_data), &quot;\n&quot;)</code></pre>
-<pre><code>## Columns: 28</code></pre>
+<pre><code>## Columns: 29</code></pre>
 <pre class="r"><code>cat(&quot;Sheets:&quot;, paste(saved_sheets, collapse = &quot;, &quot;), &quot;\n&quot;)</code></pre>
 <pre><code>## Sheets: Cleaned data, Variable key</code></pre>
 </div>

@@ -163,9 +163,12 @@ cat(
 )
 
 # Display the potentially inconsistent responses with journey context
+# (dplyr:: prefix needed here - plain select() is being resolved to a
+# different package's select() in this session, same reason the column
+# removal step below already uses dplyr::select explicitly)
 print(
   b6_review %>%
-    select(
+    dplyr::select(
       ID,
       all_of(b2),
       starts_with("B4 "),
@@ -176,7 +179,7 @@ print(
 
 print(
   b6_walk_review %>%
-    select(
+    dplyr::select(
       ID,
       all_of(b2),
       all_of(b6)
@@ -497,9 +500,85 @@ variable_key <- rbind(
 summary(data$stress_score)
 kable(count(data, stress_level), caption = "Stress level")
 ```
-## 9. Final validation
+
+## 9. Seat availability: a cleaned version for H5 (`seat_clean`)
+
+Section 2.1 above already surfaced the problem: `b6_review` showed
+non-walking/cycling respondents selecting "Not applicable (walk /
+bicycle)" anyway. That table is reproduced here with the mode breakdown
+spelled out, because it's the reason `seat` on its own is not a safe
+variable to use for testing H5 (students who stand vs. students who get
+a seat).
+
+```{r seat-mode-crosstab}
+kable(table(main_mode = data$main_mode, seat = data$seat),
+      caption = "Main transport mode x seat (raw pattern, before the fix)")
+```
+
+The label names only walk/bicycle, but 15 Private-vehicle respondents
+and 3 Three-wheeler respondents selected it too (the same rows flagged
+by `b6_review` in Section 2.1) - they clearly used it as their closest
+available answer, not because the option was meant for them. That means
+`seat` is not cleanly separable from `main_mode`: "stand vs. seat" is
+really only a meaningful, independently-answered question for Bus and
+Train riders, the two modes where almost everyone gave a genuine
+stand/seat answer rather than "not applicable".
+
+Not *everyone* on Bus/Train did, though: `b6_review`'s count of 20 also
+includes 1 Bus rider and 1 Train rider who themselves answered "Not
+applicable" despite riding public transport. `seat_clean` has to treat
+those two as missing as well - they didn't give a genuine stand/seat
+answer either, regardless of which mode they used.
+
+```{r seat-mode-crosstab-detail}
+kable(
+  raw %>%
+    filter(.data[[b2]] %in% c("Bus", "Train"), .data[[b6]] == not_applicable) %>%
+    dplyr::select(ID, all_of(b2), all_of(b6)),
+  caption = "Bus/Train riders who answered 'Not applicable' anyway (part of the 20 above)"
+)
+```
+
+`seat_clean` keeps the stand/seat answer only where it is both (a) from
+a Bus or Train rider and (b) a genuine "stand" or "seat" response, and
+is `NA` everywhere else (Private vehicle, Three-wheeler, Walk/bicycle,
+and the two Bus/Train respondents just shown). This trades sample size
+for a cleaner, less confounded measure of the hypothesis actually being
+tested. The original `seat` is kept in the data for anyone who wants
+the full-sample, 3-category version instead.
+
+```{r seat-clean}
+data$seat_clean <- case_when(
+  data$main_mode %in% c("Bus", "Train") &
+    data$seat %in% c("Usually stand", "Usually get a seat") ~ data$seat,
+  TRUE ~ NA_character_
+)
+data$seat_clean <- factor(data$seat_clean,
+                           levels = c("Usually stand", "Usually get a seat"))
+
+kable(table(main_mode = data$main_mode, seat_clean = data$seat_clean, useNA = "ifany"),
+      caption = "Main transport mode x seat_clean (after the fix)")
+
+# seat_clean should be missing exactly for: non-Bus/Train riders, AND
+# any Bus/Train rider who answered "Not applicable" instead of a genuine
+# stand/seat response (the two rows shown just above)
+should_be_na <- !(data$main_mode %in% c("Bus", "Train")) |
+  !(data$seat %in% c("Usually stand", "Usually get a seat"))
+
+stopifnot(
+  all(is.na(data$seat_clean) == should_be_na)
+)
+
+variable_key <- rbind(
+  variable_key,
+  data.frame(variable = "seat_clean", code = "B6",
+             question = "Seat availability, restricted to Bus/Train riders (NA for Private vehicle, Three-wheeler, Walk/bicycle, where the question is not genuinely comparable); use this instead of `seat` when testing H5.")
+)
+```
+
+## 10. Final validation
 ```{r}
-## 9. Final validation
+## 10. Final validation
 
 # 1. Check column names
 stopifnot(
@@ -522,7 +601,8 @@ required_variables <- c(
   "worried_confident",
   "hurried_calm",
   "stress_score",
-  "stress_level"
+  "stress_level",
+  "seat_clean"
 )
 
 stopifnot(all(required_variables %in% names(data)))
@@ -606,7 +686,7 @@ print(unique(
 
 
 
-## 10. Save the cleaned data
+## 11. Save the cleaned data
 
 ```{r save}
 write_xlsx(list("Cleaned data" = data, "Variable key" = variable_key),
@@ -620,7 +700,7 @@ The cleaned file **commuter-survey-cleaned.xlsx** is saved in the same folder as
 this `.Rmd` file: `r nrow(data)` respondents and `r ncol(data)` variables.
 It has two sheets: **Cleaned data** and **Variable key**.
 
-## 10.1 Validate the exported workbook
+## 11.1 Validate the exported workbook
 
 ```{r}
 
@@ -688,9 +768,21 @@ stopifnot(
   )
 )
 
+# Check that seat_clean round-tripped through the export correctly:
+# non-missing for Bus/Train riders only, same values as in memory
+stopifnot(
+  identical(
+    is.na(saved_data$seat_clean),
+    is.na(as.character(data$seat_clean))
+  ),
+  all(
+    saved_data$seat_clean[!is.na(saved_data$seat_clean)] ==
+      as.character(data$seat_clean)[!is.na(data$seat_clean)]
+  )
+)
+
 cat("Export validation passed.\n")
 cat("Rows:", nrow(saved_data), "\n")
 cat("Columns:", ncol(saved_data), "\n")
 cat("Sheets:", paste(saved_sheets, collapse = ", "), "\n")
 ```
-
